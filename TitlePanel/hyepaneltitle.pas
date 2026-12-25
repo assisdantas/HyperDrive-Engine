@@ -183,6 +183,9 @@ procedure Register;
 
 implementation
 
+// Ícones da paleta; as imagens estão em icons\.
+{$R hyepaneltitle_icons.res}
+
 const
   // Medidas a 96 DPI.
   MARGIN = 8;

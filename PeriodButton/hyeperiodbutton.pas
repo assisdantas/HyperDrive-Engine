@@ -97,6 +97,9 @@ procedure Register;
 
 implementation
 
+// Ícones da paleta; as imagens estão em icons\.
+{$R hyeperiodbutton_icons.res}
+
 const
   MENU_CAPTIONS: array[TPeriodType] of string = (
     'Hoje', 'Ontem', '-',
