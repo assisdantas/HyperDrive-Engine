@@ -1,0 +1,112 @@
+object Form1: TForm1
+  Left = 249
+  Height = 240
+  Top = 112
+  Width = 320
+  Caption = 'Form1'
+  ClientHeight = 240
+  ClientWidth = 320
+  LCLVersion = '4.2.0.0'
+  object HyePanelTitle1: THyePanelTitle
+    Left = 0
+    Height = 64
+    Top = 0
+    Width = 320
+    Align = alTop
+    BevelOuter = bvNone
+    Caption = 'HyePanelTitle1'
+    ClientHeight = 64
+    ClientWidth = 320
+    Color = 1378745
+    ParentBackground = False
+    ParentColor = False
+    TabOrder = 0
+    Title = 'Título'
+    SubTitle = 'Subtítulo'
+    Version = '1.0.0'
+    ControlImages = ilControlWindow
+    CloseImageIndex = 3
+    MaximizeImageIndex = 1
+    RestoreImageIndex = 2
+    MinimizeImageIndex = 0
+  end
+  object HyePeriodButton1: THyePeriodButton
+    Left = 40
+    Height = 25
+    Top = 143
+    Width = 25
+    Caption = 'HyePeriodButton1'
+    TabOrder = 1
+    StartDatePicker = DateTimePicker1
+    EndDatePicker = DateTimePicker2
+    StartDate = 45922
+    EndDate = 45922
+  end
+  object DateTimePicker1: TDateTimePicker
+    Left = 78
+    Height = 23
+    Top = 87
+    Width = 83
+    CenturyFrom = 1941
+    MaxDate = 2958465
+    MinDate = -53780
+    TabOrder = 2
+    TrailingSeparator = False
+    TextForNullDate = 'NULL'
+    LeadingZeros = True
+    Kind = dtkDate
+    TimeFormat = tf24
+    TimeDisplay = tdHMS
+    DateMode = dmComboBox
+    Date = 45922
+    Time = 0.756306875002338
+    UseDefaultSeparators = True
+    HideDateTimeParts = []
+    MonthNames = 'Long'
+  end
+  object DateTimePicker2: TDateTimePicker
+    Left = 106
+    Height = 23
+    Top = 127
+    Width = 83
+    CenturyFrom = 1941
+    MaxDate = 2958465
+    MinDate = -53780
+    TabOrder = 3
+    TrailingSeparator = False
+    TextForNullDate = 'NULL'
+    LeadingZeros = True
+    Kind = dtkDate
+    TimeFormat = tf24
+    TimeDisplay = tdHMS
+    DateMode = dmComboBox
+    Date = 45922
+    Time = 0.756331030090223
+    UseDefaultSeparators = True
+    HideDateTimeParts = []
+    MonthNames = 'Long'
+  end
+  object ilControlWindow: TImageList
+    DrawingStyle = dsTransparent
+    Height = 20
+    Width = 20
+    Left = 128
+    Top = 152
+    Bitmap = {
+      4C7A040000001400000014000000A70100000000000078DA6360183AE0FFFFFF
+      32409C0BC4E54462905A693C66BD05E2AB40BC9B480C52FB069B9940B17C20BE
+      06C44C24F8870988AF83F462916B00E2FD6484D17E90DE51F346B67940362F10
+      0BE2C0BCA49807A4C581F8CF7FDC0024274EA2FBD480D818075623C27DD4CE6F
+      D2D0BC7D8D84F200A4F635104BE1B00F646601107710890B7099350A46EB0F4A
+      EA0F209B0D88F5B0E43590181B89E5011BD42FB8C0159899449AA709D5670DC4
+      4A68D81A2AA7498279DAFF09036D32CC73C1127E2E1498278A459DE820324F15
+      4BDDA14A86790A44C4870289F5870A9EFA4365B4FE1805A3F507F5FB1F40B13C
+      2C6DC15F401C414E7B1728B60A4779308502F3E6A095591B28346F0A2E3122CB
+      3F27203E05C46950BDFBA16C183E43A27993A161D400CDF367B0E03812CC9B02
+      C40741F52D92BC21105B92D3FF809AB70A4D1E438C0CF7B920E18D1498578123
+      CDF59260DE68FD310A46EB8F011ABF02B2B980D8048B3A53901C19E69943EBB5
+      6424B164A8981939E339407E12547F26329B92F1212437A1B8753098474DFF02
+      D91678E2C39CCCF46281459D0539E9850AE979B4FE180400007AA04691
+    }
+  end
+end

@@ -1,0 +1,36 @@
+# Os padrões abaixo valem em qualquer nível de pasta.
+
+# Pastas de saída de compilação
+lib/
+bin/
+*-win32/
+*-win64/
+*-linux/
+*-darwin/
+
+# Arquivos gerados pela compilação, mesmo fora dessas pastas
+*.o
+*.ppu
+*.a
+*.or
+*.obj
+*.rst
+*.rsj
+*.compiled
+*.exe
+*.dll
+*.so
+*.dbg
+*.map
+link*.res
+ppas.bat
+ppas.sh
+
+# Lazarus: cópias de segurança e sessão da IDE
+backup/
+*.bak
+*.lps
+
+# Windows
+Thumbs.db
+desktop.ini
