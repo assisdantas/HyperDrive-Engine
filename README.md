@@ -4,7 +4,7 @@ Componentes visuais para [Lazarus](https://www.lazarus-ide.org/) e Free Pascal, 
 
 | Componente | O que faz | Pacote |
 |---|---|---|
-| [`THyePeriodButton`](PeriodButton/README.md) | Botão com menu de 13 períodos prontos (hoje, mês atual, ano anterior...) que preenche um par de `TDateTimePicker` | `PeriodButton/hyebuttonperiod.lpk` |
+| [`THyePeriodButton`](PeriodButton/README.md) | Botão com menu de períodos prontos (hoje, mês atual, ano anterior...) que preenche um par de `TDateTimePicker` | `PeriodButton/hyebuttonperiod.lpk` |
 | [`THyePanelTitle`](TitlePanel/README.md) | Barra de título própria, com título, subtítulo, versão e botões de janela, no lugar da original do Windows | `TitlePanel/hyetitlepanel.lpk` |
 
 ## Requisitos
@@ -38,6 +38,27 @@ end;
 ```
 
 `StartDate` e `EndDate` vêm sem hora. Para filtrar uma coluna que guarda hora, use `>= StartDate` e `< EndDate + 1`.
+
+O menu traz estes períodos:
+
+| Grupo | Períodos |
+|---|---|
+| Dia e semana | Hoje, ontem, semana atual e anterior (de segunda a domingo) |
+| Últimos | 7, 15, 30 e 90 dias, 12 meses |
+| Mês | Atual, atual até hoje, anterior, mesmo mês do ano anterior |
+| Quinzena | 1ª (dias 1 a 15) e 2ª (dia 16 ao fim do mês) do mês atual |
+| Bimestre, trimestre e semestre | Atual e anterior |
+| Ano | Atual, atual até hoje, anterior |
+| Futuros, com `ShowFuturePeriods = True` | Amanhã, próxima semana, próximos 7, 15 e 30 dias, próximo mês |
+
+"Últimos" e "próximos" contam o dia de hoje. `ShowFuturePeriods` vem desligada e só afeta o menu: por código, `ApplyPeriod` aceita qualquer período.
+
+Com `AllowClear = True` no Object Inspector, o menu ganha as opções **Limpar data inicial**, **Limpar data final** e **Limpar as duas datas**. O padrão é `False`.
+
+- Data limpa vale `0`: confira `StartDate <> 0` e `EndDate <> 0` antes de montar o filtro.
+- `OnDatesCleared` avisa que algo foi limpo. `OnPeriodSelected` não dispara nesse caso.
+- `ClearStartDate`, `ClearEndDate` e `ClearDates` fazem o mesmo por código.
+- Campo vazio mostra o `TextForNullDate` do `TDateTimePicker`, que por padrão é `NULL`. Deixe a propriedade em branco para não mostrar esse texto.
 
 ### THyePanelTitle
 

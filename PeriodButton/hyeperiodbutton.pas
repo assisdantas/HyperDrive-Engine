@@ -4,7 +4,10 @@ unit HyePeriodButton;
   preenche um par de TDateTimePicker.
 
   Sem Images nem Glyph, o botão desenha um calendário. IconColor escolhe a cor dele e, com a
-  rotina rodando, põe o calendário no lugar da imagem configurada, para acompanhar o tema. }
+  rotina rodando, põe o calendário no lugar da imagem configurada, para acompanhar o tema.
+
+  ShowFuturePeriods acrescenta ao menu os períodos que vão além de hoje.
+  AllowClear acrescenta ao menu as opções de limpar a data inicial, a final ou as duas. }
 
 {$mode objfpc}{$H+}
 
@@ -14,6 +17,7 @@ uses
   Classes, SysUtils, Types, DateUtils, Controls, Graphics, Buttons, Menus, DateTimePicker;
 
 type
+  // Período novo entra no fim, para não mudar o ordinal dos outros. A ordem na tela é MENU_ORDER.
   TPeriodType = (
     ptHoje,
     ptOntem,
@@ -32,8 +36,27 @@ type
     ptSemestreAnterior,
     ptSeparator6,
     ptAnoAtual,
-    ptAnoAnterior
+    ptAnoAnterior,
+    ptUltimos7Dias,
+    ptUltimos30Dias,
+    ptUltimos90Dias,
+    ptUltimos12Meses,
+    ptMesAteHoje,
+    ptAnoAteHoje,
+    ptPrimeiraQuinzena,
+    ptSegundaQuinzena,
+    ptBimestreAtual,
+    ptBimestreAnterior,
+    ptMesmoMesAnoAnterior,
+    ptAmanha,
+    ptProximaSemana,
+    ptProximos7Dias,
+    ptProximos15Dias,
+    ptProximos30Dias,
+    ptProximoMes
   );
+
+  TFuturePeriod = ptAmanha..ptProximoMes;
 
   // As datas vêm sem hora: para filtrar coluna com hora, use "< EndDate + 1".
   TPeriodSelectedEvent = procedure(Sender: TObject; PeriodType: TPeriodType;
@@ -43,6 +66,8 @@ type
     DataInicio: TDate;
     DataFim: TDate;
   end;
+
+  TClearOption = (coStartDate, coEndDate, coBothDates);
 
   { THyePeriodButton }
 
@@ -55,9 +80,21 @@ type
     FEndDate: TDate;
     FIconColor: TColor;
     FOwnGlyph: Boolean;      // o Glyph atual é o calendário desenhado aqui
+    FPeriodItems: array[TPeriodType] of TMenuItem;   // nil nos separadores
+    FShowFuturePeriods: Boolean;
+    FFutureLine: TMenuItem;
+    FAllowClear: Boolean;
+    FClearLine: TMenuItem;
+    FClearItems: array[TClearOption] of TMenuItem;
     FOnPeriodSelected: TPeriodSelectedEvent;
+    FOnDatesCleared: TNotifyEvent;
     procedure CreateMenuItems;
+    function AddMenuItem(const ACaption: string; ATag: Integer; AOnClick: TNotifyEvent): TMenuItem;
+    procedure SetShowFuturePeriods(const Value: Boolean);
     procedure MenuItemClick(Sender: TObject);
+    procedure ClearItemClick(Sender: TObject);
+    procedure SetAllowClear(const Value: Boolean);
+    procedure DoClear(AOption: TClearOption);
     procedure MenuPopup(Sender: TObject);
     function GetStartDate: TDate;
     function GetEndDate: TDate;
@@ -79,18 +116,28 @@ type
     constructor Create(AOwner: TComponent); override;
     procedure Click; override;
     procedure ApplyPeriod(PeriodType: TPeriodType);
+    // Esvaziam os campos. Funcionam mesmo com AllowClear = False.
+    procedure ClearStartDate;
+    procedure ClearEndDate;
+    procedure ClearDates;
     // O período visto do dia AToday. Separador: só o próprio dia.
     class function PeriodRange(PeriodType: TPeriodType; AToday: TDate): TDateRange;
   published
     property StartDatePicker: TDateTimePicker read FStartDatePicker write SetStartDatePicker;
     property EndDatePicker: TDateTimePicker read FEndDatePicker write SetEndDatePicker;
-    // Com os campos ligados, são as datas deles.
+    // Com os campos ligados, são as datas deles. Data limpa vale 0.
     property StartDate: TDate read GetStartDate write SetStartDate stored IsStartDateStored;
     property EndDate: TDate read GetEndDate write SetEndDate stored IsEndDateStored;
     // clDefault: usa Images/Glyph; sem eles, calendário na cor do texto.
     property IconColor: TColor read FIconColor write SetIconColor default clDefault;
     property Glyph stored IsGlyphStored;
+    // Mostra no menu os períodos futuros. ApplyPeriod os aceita de qualquer jeito.
+    property ShowFuturePeriods: Boolean read FShowFuturePeriods write SetShowFuturePeriods default False;
+    // Permite limpar os campos pelo menu.
+    property AllowClear: Boolean read FAllowClear write SetAllowClear default False;
     property OnPeriodSelected: TPeriodSelectedEvent read FOnPeriodSelected write FOnPeriodSelected;
+    // Depois de limpar uma das datas ou as duas.
+    property OnDatesCleared: TNotifyEvent read FOnDatesCleared write FOnDatesCleared;
   end;
 
 procedure Register;
@@ -107,7 +154,29 @@ const
     'Últimos 15 dias', 'Mês atual', 'Mês anterior', '-',
     'Trimestre atual', 'Trimestre anterior', '-',
     'Semestre atual', 'Semestre anterior', '-',
-    'Ano atual', 'Ano anterior');
+    'Ano atual', 'Ano anterior',
+    'Últimos 7 dias', 'Últimos 30 dias', 'Últimos 90 dias', 'Últimos 12 meses',
+    'Mês atual até hoje', 'Ano atual até hoje',
+    '1ª quinzena do mês', '2ª quinzena do mês',
+    'Bimestre atual', 'Bimestre anterior',
+    'Mesmo mês do ano anterior',
+    'Amanhã', 'Próxima semana',
+    'Próximos 7 dias', 'Próximos 15 dias', 'Próximos 30 dias', 'Próximo mês');
+
+  // Os futuros vêm depois destes, na ordem do tipo. Qualquer ptSeparator serve de linha.
+  MENU_ORDER: array[0..31] of TPeriodType = (
+    ptHoje, ptOntem, ptSeparator1,
+    ptSemanaAtual, ptSemanaAnterior, ptSeparator1,
+    ptUltimos7Dias, ptUltimos15Dias, ptUltimos30Dias, ptUltimos90Dias, ptUltimos12Meses, ptSeparator1,
+    ptMesAtual, ptMesAteHoje, ptMesAnterior, ptMesmoMesAnoAnterior, ptSeparator1,
+    ptPrimeiraQuinzena, ptSegundaQuinzena, ptSeparator1,
+    ptBimestreAtual, ptBimestreAnterior, ptSeparator1,
+    ptTrimestreAtual, ptTrimestreAnterior, ptSeparator1,
+    ptSemestreAtual, ptSemestreAnterior, ptSeparator1,
+    ptAnoAtual, ptAnoAteHoje, ptAnoAnterior);
+
+  CLEAR_CAPTIONS: array[TClearOption] of string = (
+    'Limpar data inicial', 'Limpar data final', 'Limpar as duas datas');
 
 procedure Register;
 begin
@@ -131,20 +200,66 @@ begin
   CreateMenuItems;
 end;
 
+function THyePeriodButton.AddMenuItem(const ACaption: string; ATag: Integer;
+  AOnClick: TNotifyEvent): TMenuItem;
+begin
+  Result := TMenuItem.Create(FPopupMenu);
+  Result.Caption := ACaption;
+  Result.Tag := ATag;
+  Result.OnClick := AOnClick;
+  FPopupMenu.Items.Add(Result);
+end;
+
 procedure THyePeriodButton.CreateMenuItems;
 var
   Period: TPeriodType;
-  Item: TMenuItem;
+  Option: TClearOption;
 begin
-  for Period := Low(TPeriodType) to High(TPeriodType) do
+  for Period in MENU_ORDER do
+    if MENU_CAPTIONS[Period] = '-' then
+      AddMenuItem('-', 0, nil)
+    else
+      FPeriodItems[Period] := AddMenuItem(MENU_CAPTIONS[Period], Ord(Period), @MenuItemClick);
+
+  FFutureLine := AddMenuItem('-', 0, nil);
+  FFutureLine.Visible := False;
+  for Period := Low(TFuturePeriod) to High(TFuturePeriod) do
   begin
-    Item := TMenuItem.Create(FPopupMenu);
-    Item.Caption := MENU_CAPTIONS[Period];
-    Item.Tag := Ord(Period);
-    if not Item.IsLine then
-      Item.OnClick := @MenuItemClick;
-    FPopupMenu.Items.Add(Item);
+    FPeriodItems[Period] := AddMenuItem(MENU_CAPTIONS[Period], Ord(Period), @MenuItemClick);
+    FPeriodItems[Period].Visible := False;
   end;
+
+  FClearLine := AddMenuItem('-', 0, nil);
+  FClearLine.Visible := False;
+  for Option := Low(TClearOption) to High(TClearOption) do
+  begin
+    FClearItems[Option] := AddMenuItem(CLEAR_CAPTIONS[Option], Ord(Option), @ClearItemClick);
+    FClearItems[Option].Visible := False;
+  end;
+end;
+
+procedure THyePeriodButton.SetShowFuturePeriods(const Value: Boolean);
+var
+  Period: TPeriodType;
+begin
+  if FShowFuturePeriods = Value then
+    Exit;
+  FShowFuturePeriods := Value;
+  FFutureLine.Visible := Value;
+  for Period := Low(TFuturePeriod) to High(TFuturePeriod) do
+    FPeriodItems[Period].Visible := Value;
+end;
+
+procedure THyePeriodButton.SetAllowClear(const Value: Boolean);
+var
+  Option: TClearOption;
+begin
+  if FAllowClear = Value then
+    Exit;
+  FAllowClear := Value;
+  FClearLine.Visible := Value;
+  for Option := Low(TClearOption) to High(TClearOption) do
+    FClearItems[Option].Visible := Value;
 end;
 
 procedure THyePeriodButton.Notification(AComponent: TComponent; Operation: TOperation);
@@ -167,29 +282,72 @@ begin
   FPopupMenu.Popup(P.X, P.Y);
 end;
 
-// Marca o período que está nos campos.
+// Marca o período que está nos campos e só deixa limpar o que está preenchido.
 procedure THyePeriodButton.MenuPopup(Sender: TObject);
 var
-  I: Integer;
+  Period: TPeriodType;
   Item: TMenuItem;
   R: TDateRange;
   Found: Boolean;
 begin
+  // Dois períodos podem dar as mesmas datas: fica marcado só o primeiro.
   Found := False;
-  for I := 0 to FPopupMenu.Items.Count - 1 do
+  for Period := Low(TPeriodType) to High(TPeriodType) do
   begin
-    Item := FPopupMenu.Items[I];
-    if Item.IsLine then
+    Item := FPeriodItems[Period];
+    if Item = nil then
       Continue;
-    R := PeriodRange(TPeriodType(Item.Tag), Date);
-    Item.Checked := not Found and (R.DataInicio = StartDate) and (R.DataFim = EndDate);
+    R := PeriodRange(Period, Date);
+    Item.Checked := not Found and Item.Visible and (R.DataInicio = StartDate) and (R.DataFim = EndDate);
     Found := Found or Item.Checked;
   end;
+
+  FClearItems[coStartDate].Enabled := StartDate <> 0;
+  FClearItems[coEndDate].Enabled := EndDate <> 0;
+  FClearItems[coBothDates].Enabled := (StartDate <> 0) or (EndDate <> 0);
 end;
 
 procedure THyePeriodButton.MenuItemClick(Sender: TObject);
 begin
   ApplyPeriod(TPeriodType(TMenuItem(Sender).Tag));
+end;
+
+procedure THyePeriodButton.ClearItemClick(Sender: TObject);
+begin
+  DoClear(TClearOption(TMenuItem(Sender).Tag));
+end;
+
+procedure THyePeriodButton.ClearStartDate;
+begin
+  DoClear(coStartDate);
+end;
+
+procedure THyePeriodButton.ClearEndDate;
+begin
+  DoClear(coEndDate);
+end;
+
+procedure THyePeriodButton.ClearDates;
+begin
+  DoClear(coBothDates);
+end;
+
+procedure THyePeriodButton.DoClear(AOption: TClearOption);
+begin
+  if AOption <> coEndDate then
+  begin
+    FStartDate := 0;
+    if Assigned(FStartDatePicker) then
+      FStartDatePicker.DateTime := NullDate;
+  end;
+  if AOption <> coStartDate then
+  begin
+    FEndDate := 0;
+    if Assigned(FEndDatePicker) then
+      FEndDatePicker.DateTime := NullDate;
+  end;
+  if Assigned(FOnDatesCleared) then
+    FOnDatesCleared(Self);
 end;
 
 procedure THyePeriodButton.ApplyPeriod(PeriodType: TPeriodType);
@@ -244,6 +402,44 @@ begin
     ptSemestreAnterior: Block(6, -1);
     ptAnoAtual: Block(12, 0);
     ptAnoAnterior: Block(12, -1);
+    // "Últimos" e "Próximos" contam o dia de hoje.
+    ptUltimos7Dias: Result.DataInicio := IncDay(AToday, -6);
+    ptUltimos30Dias: Result.DataInicio := IncDay(AToday, -29);
+    ptUltimos90Dias: Result.DataInicio := IncDay(AToday, -89);
+    ptUltimos12Meses: Result.DataInicio := IncDay(IncMonth(AToday, -12), 1);
+    ptMesAteHoje:
+      begin
+        Block(1, 0);
+        Result.DataFim := AToday;
+      end;
+    ptAnoAteHoje:
+      begin
+        Block(12, 0);
+        Result.DataFim := AToday;
+      end;
+    ptPrimeiraQuinzena:
+      begin
+        Block(1, 0);
+        Result.DataFim := IncDay(Result.DataInicio, 14);
+      end;
+    ptSegundaQuinzena:
+      begin
+        Block(1, 0);
+        Result.DataInicio := IncDay(Result.DataInicio, 15);
+      end;
+    ptBimestreAtual: Block(2, 0);
+    ptBimestreAnterior: Block(2, -1);
+    ptMesmoMesAnoAnterior: Block(1, -12);
+    ptAmanha:
+      begin
+        Result.DataInicio := IncDay(AToday, 1);
+        Result.DataFim := Result.DataInicio;
+      end;
+    ptProximaSemana: Week(1);
+    ptProximos7Dias: Result.DataFim := IncDay(AToday, 6);
+    ptProximos15Dias: Result.DataFim := IncDay(AToday, 14);
+    ptProximos30Dias: Result.DataFim := IncDay(AToday, 29);
+    ptProximoMes: Block(1, 1);
   end;
 end;
 
@@ -267,12 +463,20 @@ end;
 
 function THyePeriodButton.GetStartDate: TDate;
 begin
-  Result := PickerDate(FStartDatePicker, FStartDate);
+  // Podendo limpar, campo esvaziado à mão também é data vazia.
+  if FAllowClear and Assigned(FStartDatePicker) then
+    Result := PickerDate(FStartDatePicker, 0)
+  else
+    Result := PickerDate(FStartDatePicker, FStartDate);
 end;
 
 function THyePeriodButton.GetEndDate: TDate;
 begin
-  Result := PickerDate(FEndDatePicker, FEndDate);
+  // Podendo limpar, campo esvaziado à mão também é data vazia.
+  if FAllowClear and Assigned(FEndDatePicker) then
+    Result := PickerDate(FEndDatePicker, 0)
+  else
+    Result := PickerDate(FEndDatePicker, FEndDate);
 end;
 
 procedure THyePeriodButton.SetStartDate(const Value: TDate);
