@@ -20,6 +20,11 @@ Para devolver a borda a um form que usa `bsNone`, basta trocar para `bsSizeable`
 área do form fica cerca de 31 px mais alta que o `Height` dele: posicione por `Align` ou
 `Anchors`, ou use `ClientHeight`.
 
+Em sessão remota sem a composição do Windows, como em alguns aplicativos publicados, o Windows
+desenharia a barra e as bordas antigas por cima da janela. Nesse caso o componente mesmo desenha
+uma borda fina, na cor da barra e do form. A troca é automática: ele percebe quando o Windows
+pinta a moldura antiga e assume dali em diante.
+
 ## Propriedades
 
 | Propriedade | Uso |

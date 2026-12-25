@@ -3,7 +3,8 @@ unit HyePanelTitle;
 { THyePanelTitle: barra de título própria no lugar da original do Windows.
 
   - Form com borda (bsSizeable, o padrão): some só a barra original. Continuam a borda, a
-    sombra, o redimensionar e o encaixe nos cantos da tela (HideCaption).
+    sombra, o redimensionar e o encaixe nos cantos da tela (HideCaption). Em sessão remota sem
+    a composição do Windows, a borda é desenhada aqui, fina e na cor da barra.
   - Form com BorderStyle = bsNone: janela sem borda nenhuma, de tamanho fixo.
 
   Mostra título, subtítulo e versão, e os botões minimizar, maximizar/restaurar e fechar.
@@ -17,7 +18,7 @@ unit HyePanelTitle;
 interface
 
 uses
-  Classes, SysUtils, Types, LCLType, LazUTF8, Windows,
+  Classes, SysUtils, Types, LCLType, LMessages, LazUTF8, Windows,
   Controls, ExtCtrls, Graphics, Forms, ImgList;
 
 type
@@ -41,6 +42,7 @@ type
     FUseGlyphs: Boolean;
     FHideCaption: Boolean;
     FHookedForm: HWND;          // form que está sem a barra original
+    FFrameOverdrawn: Boolean;   // o Windows foi visto desenhando a moldura antiga
     FShowMinimizeButton: Boolean;
     FShowMaximizeButton: Boolean;
     FShowCloseButton: Boolean;
@@ -104,9 +106,14 @@ type
     function OwnerForm: TForm;
     procedure HookCaption;
     procedure UnhookCaption;
+    function DrawsFrame: Boolean;
+    procedure FrameOverdrawn;
+    procedure RefreshForm;
+    procedure PaintFrame;
     function TopEdgeAt(X, Y: Integer): Integer;
     procedure RestoreForm(AForm: TForm);
     procedure DragForm;
+    procedure CMColorChanged(var Message: TLMessage); message CM_COLORCHANGED;
     procedure CMHintShow(var Message: TCMHintShow); message CM_HINTSHOW;
   protected
     procedure CreateWnd; override;
@@ -196,6 +203,14 @@ const
   GLYPH_SIZE = 10;
   CLOSE_HOT_COLOR = TColor($002311E8);
   TOP_EDGE = 5;         // faixa que redimensiona pela borda de cima
+  FRAME_MARK = COLORREF($00FD01FE);   // cor que o tema não usa
+  THIN_FRAME = 4;       // borda desenhada aqui, quando o Windows não compõe a janela
+
+  DWMWA_NCRENDERING_ENABLED = 1;
+  WM_NCUAHDRAWCAPTION = $00AE;      // sem documentação: o tema pedindo para desenhar a barra
+  WM_NCUAHDRAWFRAME = $00AF;
+  WM_DWMCOMPOSITIONCHANGED = $031E;
+  WM_DWMNCRENDERINGCHANGED = $031F;
 
 type
   TSubclassProc = function(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM;
@@ -209,45 +224,237 @@ function RemoveWindowSubclass(AWnd: HWND; AProc: TSubclassProc; AId: PtrUInt): B
 function DefSubclassProc(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
   external 'comctl32.dll' index 413;
 
+function DwmGetWindowAttribute(AWnd: HWND; AAttribute: DWORD; AValue: Pointer; ASize: DWORD): HRESULT; stdcall;
+  external 'dwmapi.dll';
+
+{ Sem composição, é o próprio Windows que desenha a barra e as bordas antigas, por cima da
+  janela, a cada troca de ativação, título ou ícone. }
+function IsComposed(AWnd: HWND): Boolean;
+var
+  Enabled: BOOL;
+begin
+  Enabled := False;
+  Result := (DwmGetWindowAttribute(AWnd, DWMWA_NCRENDERING_ENABLED, @Enabled, SizeOf(Enabled)) = S_OK) and Enabled;
+end;
+
+// Faz o Windows recalcular a área da janela.
+procedure RefreshFrame(AWnd: HWND);
+begin
+  SetWindowPos(AWnd, 0, 0, 0, 0, 0,
+    SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+end;
+
+// Janela, área dentro da borda (contando as barras de rolagem) e área cliente, em coordenadas da janela.
+procedure GetFrame(AWnd: HWND; out AWindow, AInner, AClient: Windows.TRect);
+var
+  Style: PtrInt;
+begin
+  Windows.GetWindowRect(AWnd, AWindow);
+  Windows.GetClientRect(AWnd, AClient);
+  MapWindowPoints(AWnd, 0, AClient, 2);
+  Windows.OffsetRect(AClient, -AWindow.Left, -AWindow.Top);
+  Windows.OffsetRect(AWindow, -AWindow.Left, -AWindow.Top);
+  AInner := AClient;
+  Style := GetWindowLongPtr(AWnd, GWL_STYLE);
+  if Style and WS_VSCROLL <> 0 then
+    Inc(AInner.Right, GetSystemMetrics(SM_CXVSCROLL));
+  if Style and WS_HSCROLL <> 0 then
+    Inc(AInner.Bottom, GetSystemMetrics(SM_CYHSCROLL));
+end;
+
+{ As barras de rolagem do form ficam com o Windows. O tema ignora a região pedida e pinta também
+  a barra antiga: a do componente é redesenhada logo em seguida. }
+procedure PaintScrollBars(AWnd, APanel: HWND; ALParam: LPARAM);
+var
+  Wnd, Inner, Client, Screen: Windows.TRect;
+  Region, Hole: HRGN;
+begin
+  if GetWindowLongPtr(AWnd, GWL_STYLE) and (WS_VSCROLL or WS_HSCROLL) = 0 then
+    Exit;
+  GetFrame(AWnd, Wnd, Inner, Client);
+  Windows.GetWindowRect(AWnd, Screen);
+  Windows.OffsetRect(Inner, Screen.Left, Screen.Top);
+  Windows.OffsetRect(Client, Screen.Left, Screen.Top);
+  Region := CreateRectRgnIndirect(Inner);
+  Hole := CreateRectRgnIndirect(Client);
+  CombineRgn(Region, Region, Hole, RGN_DIFF);
+  DefSubclassProc(AWnd, WM_NCPAINT, WPARAM(Region), ALParam);
+  DeleteObject(Hole);
+  DeleteObject(Region);
+  RedrawWindow(APanel, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ALLCHILDREN);
+end;
+
+{ Entrega ao Windows uma mensagem que redesenha a moldura e confere se ele a pintou mesmo. Em
+  sessão remota ele pode responder que a composição está ligada e ainda assim desenhar a barra
+  antiga. Um pixel marcado na borda decide: com composição, ninguém passa por cima dele. }
+function DefFramePaint(APanel: THyePanelTitle; AWnd: HWND; AMsg: UINT; AWParam: WPARAM;
+  ALParam: LPARAM): LRESULT;
+var
+  Points: array[0..2] of Windows.TPoint;
+  Colors: array[0..2] of COLORREF;
+  Wnd: Windows.TRect;
+  DC: HDC;
+  I: Integer;
+  Color: COLORREF;
+  Painted: Boolean;
+
+  function OpenDC: HDC;
+  begin
+    Result := GetDCEx(AWnd, 0, DCX_WINDOW or DCX_CACHE);
+  end;
+
+begin
+  Windows.GetWindowRect(AWnd, Wnd);
+  Windows.OffsetRect(Wnd, -Wnd.Left, -Wnd.Top);
+  if IsZoomed(AWnd) then
+  begin
+    // A borda está fora da tela: vale a faixa onde a barra antiga apareceria.
+    for I := 0 to 2 do
+      Points[I] := Types.Point(Wnd.Right * (I + 1) div 4, GetSystemMetrics(SM_CYSIZEFRAME) + 12);
+  end
+  else
+  begin
+    Points[0] := Types.Point(2, Wnd.Bottom div 2);
+    Points[1] := Types.Point(Wnd.Right - 3, Wnd.Bottom div 2);
+    Points[2] := Types.Point(Wnd.Right div 2, Wnd.Bottom - 3);
+  end;
+
+  DC := OpenDC;
+  for I := 0 to 2 do
+  begin
+    Colors[I] := GetPixel(DC, Points[I].X, Points[I].Y);   // CLR_INVALID: coberto por outra janela
+    if Colors[I] <> CLR_INVALID then
+    begin
+      SetPixel(DC, Points[I].X, Points[I].Y, FRAME_MARK);
+      if GetPixel(DC, Points[I].X, Points[I].Y) <> FRAME_MARK then
+        Colors[I] := CLR_INVALID;
+    end;
+  end;
+  ReleaseDC(AWnd, DC);
+
+  Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+
+  Painted := False;
+  DC := OpenDC;
+  for I := 0 to 2 do
+    if Colors[I] <> CLR_INVALID then
+    begin
+      Color := GetPixel(DC, Points[I].X, Points[I].Y);
+      if Color = FRAME_MARK then
+        SetPixel(DC, Points[I].X, Points[I].Y, Colors[I])
+      else if Color <> CLR_INVALID then
+        Painted := True;
+    end;
+  ReleaseDC(AWnd, DC);
+  if Painted then
+    APanel.FrameOverdrawn;
+end;
+
 { Devolve à área da janela o espaço da barra original, sem mexer nas bordas laterais e de
   baixo. Maximizada, o Windows põe a borda para fora da tela: em cima, o desconto é igual ao
-  do lado. }
+  do lado. Sem composição, a borda também afina e é pintada por PaintFrame. }
 function NoCaptionProc(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM;
   AId, AData: PtrUInt): LRESULT; stdcall;
 var
   Old, Client: Windows.TRect;
   R: Windows.PRect;
-  Form: TForm;
+  Panel: THyePanelTitle;
+  Form: TCustomForm;
   Brush: HBRUSH;
+  Style: PtrInt;
+  Extra: Integer;
 begin
-  if AMsg = WM_ERASEBKGND then
-  begin
-    Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
-    { A LCL conta a altura do form como se a barra original existisse, e só apaga até ali.
-      O que falta para o fim da janela é pintado aqui. }
-    Form := TForm(AData);
-    if Windows.GetClientRect(AWnd, Client) and (Client.Bottom > Form.Height) then
-    begin
-      Client.Top := Form.Height;
-      Brush := CreateSolidBrush(ColorToRGB(Form.GetColorResolvingParent));
-      Windows.FillRect(HDC(AWParam), Client, Brush);
-      DeleteObject(Brush);
-    end;
-    Exit;
-  end;
+  Panel := THyePanelTitle(AData);
+  case AMsg of
+    WM_ERASEBKGND:
+      begin
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+        { A LCL conta o tamanho do form como se a moldura original existisse, e só apaga até
+          ali. O que falta para o fim da janela é pintado aqui. }
+        Form := GetParentForm(Panel);
+        if Assigned(Form) and Windows.GetClientRect(AWnd, Client)
+          and ((Client.Bottom > Form.Height) or (Client.Right > Form.Width)) then
+        begin
+          Brush := CreateSolidBrush(ColorToRGB(Form.GetColorResolvingParent));
+          Old := Client;
+          Old.Top := Form.Height;
+          Windows.FillRect(HDC(AWParam), Old, Brush);
+          Old := Client;
+          Old.Left := Form.Width;
+          Windows.FillRect(HDC(AWParam), Old, Brush);
+          DeleteObject(Brush);
+        end;
+        Panel.PaintFrame;   // a cor do form pode ter mudado
+      end;
 
-  if AMsg <> WM_NCCALCSIZE then
-    Exit(DefSubclassProc(AWnd, AMsg, AWParam, ALParam));
-  // Com ou sem AWParam, a estrutura começa pelo retângulo da janela.
-  R := Windows.PRect(ALParam);
-  Old := R^;
-  Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
-  if IsIconic(AWnd) then
-    Exit;
-  if IsZoomed(AWnd) then
-    R^.Top := Old.Top + (R^.Left - Old.Left)
+    WM_NCCALCSIZE:
+      begin
+        // Com ou sem AWParam, a estrutura começa pelo retângulo da janela.
+        R := Windows.PRect(ALParam);
+        Old := R^;
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+        if IsIconic(AWnd) then
+          Exit;
+        if IsZoomed(AWnd) then
+        begin
+          R^.Top := Old.Top + (R^.Left - Old.Left);
+          Exit;
+        end;
+        R^.Top := Old.Top;
+        Extra := R^.Left - Old.Left - Panel.Scale96ToFont(THIN_FRAME);
+        if (Extra > 0) and Panel.DrawsFrame then
+        begin
+          Dec(R^.Left, Extra);
+          Inc(R^.Right, Extra);
+          Inc(R^.Bottom, Extra);
+        end;
+      end;
+
+    WM_NCPAINT:
+      if IsIconic(AWnd) then
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam)
+      else if not Panel.DrawsFrame then
+        Result := DefFramePaint(Panel, AWnd, AMsg, AWParam, ALParam)
+      else
+      begin
+        PaintScrollBars(AWnd, Panel.Handle, ALParam);
+        Panel.PaintFrame;
+        Result := 0;
+      end;
+
+    WM_NCUAHDRAWCAPTION, WM_NCUAHDRAWFRAME:
+      if IsIconic(AWnd) then
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam)
+      else if not Panel.DrawsFrame then
+        Result := DefFramePaint(Panel, AWnd, AMsg, AWParam, ALParam)
+      else
+        Result := 0;
+
+    WM_NCACTIVATE, WM_SETTEXT, WM_SETICON:
+      begin
+        // O Windows só redesenha a barra se a janela estiver marcada como visível.
+        Style := GetWindowLongPtr(AWnd, GWL_STYLE);
+        if (Style and WS_VISIBLE = 0) or IsIconic(AWnd) then
+          Exit(DefSubclassProc(AWnd, AMsg, AWParam, ALParam));
+        if not Panel.DrawsFrame then
+          Exit(DefFramePaint(Panel, AWnd, AMsg, AWParam, ALParam));
+        SetWindowLongPtr(AWnd, GWL_STYLE, Style and not PtrInt(WS_VISIBLE));
+        try
+          Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+        finally
+          SetWindowLongPtr(AWnd, GWL_STYLE, GetWindowLongPtr(AWnd, GWL_STYLE) or WS_VISIBLE);
+        end;
+      end;
+
+    WM_DWMCOMPOSITIONCHANGED, WM_DWMNCRENDERINGCHANGED:
+      begin
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+        Panel.FFrameOverdrawn := False;
+        Panel.RefreshForm;
+      end;
   else
-    R^.Top := Old.Top;
+    Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+  end;
 end;
 
 procedure Register;
@@ -356,13 +563,6 @@ begin
   inherited DestroyWnd;
 end;
 
-// Faz o Windows recalcular a área da janela.
-procedure RefreshFrame(AWnd: HWND);
-begin
-  SetWindowPos(AWnd, 0, 0, 0, 0, 0,
-    SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
-end;
-
 procedure THyePanelTitle.HookCaption;
 var
   F: TForm;
@@ -371,11 +571,41 @@ begin
   if not FHideCaption or (F = nil) or not F.HandleAllocated or (F.Parent <> nil)
     or (F.BorderStyle = bsNone) then
     Exit;
-  if SetWindowSubclass(F.Handle, @NoCaptionProc, 1, PtrUInt(F)) then
+  if SetWindowSubclass(F.Handle, @NoCaptionProc, 1, PtrUInt(Self)) then
   begin
     FHookedForm := F.Handle;
-    RefreshFrame(FHookedForm);
+    RefreshForm;
   end;
+end;
+
+// A borda é por conta do componente, e não do Windows.
+function THyePanelTitle.DrawsFrame: Boolean;
+begin
+  Result := FFrameOverdrawn or not IsComposed(FHookedForm);
+end;
+
+procedure THyePanelTitle.FrameOverdrawn;
+begin
+  if FFrameOverdrawn or (FHookedForm = 0) then
+    Exit;
+  FFrameOverdrawn := True;
+  RefreshForm;
+  PaintFrame;
+  if HandleAllocated then
+    RedrawWindow(Handle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ALLCHILDREN);
+end;
+
+// Com a borda fina, a área útil muda sem mudar o tamanho da janela, e a LCL não percebe sozinha.
+procedure THyePanelTitle.RefreshForm;
+var
+  F: TForm;
+begin
+  RefreshFrame(FHookedForm);
+  F := OwnerForm;
+  if (F = nil) or not DrawsFrame then
+    Exit;
+  F.InvalidateClientRectCache(False);
+  F.ReAlign;
 end;
 
 procedure THyePanelTitle.UnhookCaption;
@@ -386,6 +616,48 @@ begin
   if IsWindow(FHookedForm) and not (csDestroying in ComponentState) then
     RefreshFrame(FHookedForm);
   FHookedForm := 0;
+  FFrameOverdrawn := False;
+end;
+
+{ Bordas da janela sem composição: na cor da barra ao lado dela, na cor do form no resto, com
+  um contorno na cor da barra. Maximizada, elas ficam fora da tela. }
+procedure THyePanelTitle.PaintFrame;
+var
+  F: TForm;
+  DC: HDC;
+  Wnd, Inner, Client, R: Windows.TRect;
+  Bar, Back: HBRUSH;
+begin
+  F := OwnerForm;
+  if (FHookedForm = 0) or (F = nil) or IsIconic(FHookedForm) or not DrawsFrame then
+    Exit;
+  GetFrame(FHookedForm, Wnd, Inner, Client);
+  DC := GetWindowDC(FHookedForm);
+  if DC = 0 then
+    Exit;
+  Bar := CreateSolidBrush(ColorToRGB(GetColorResolvingParent));
+  Back := CreateSolidBrush(ColorToRGB(F.GetColorResolvingParent));
+  try
+    ExcludeClipRect(DC, Inner.Left, Inner.Top, Inner.Right, Inner.Bottom);
+    Windows.FillRect(DC, Wnd, Back);
+    if Align = alTop then
+    begin
+      R := Wnd;
+      R.Bottom := Client.Top + Top + Height;
+      Windows.FillRect(DC, R, Bar);
+    end;
+    Windows.FrameRect(DC, Wnd, Bar);
+  finally
+    DeleteObject(Bar);
+    DeleteObject(Back);
+    ReleaseDC(FHookedForm, DC);
+  end;
+end;
+
+procedure THyePanelTitle.CMColorChanged(var Message: TLMessage);
+begin
+  inherited;
+  PaintFrame;
 end;
 
 procedure THyePanelTitle.SetHideCaption(const AValue: Boolean);
@@ -946,6 +1218,7 @@ begin
   if Assigned(F) and F.HandleAllocated and (F.BorderStyle <> bsNone) and not IsIconic(F.Handle) then
     FMaximized := IsZoomed(F.Handle);
   Invalidate;
+  PaintFrame;
 end;
 
 { ---------------------------------------------------------------- Propriedades }
