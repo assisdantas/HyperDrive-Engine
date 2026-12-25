@@ -1,7 +1,7 @@
 unit HyePeriodButton;
 
 { THyePeriodButton: botão com menu de períodos prontos (hoje, mês atual, ano anterior...) que
-  preenche um par de TDateTimePicker.
+  preenche um par de campos de data, TDateTimePicker ou TDateEdit.
 
   Sem Images nem Glyph, o botão desenha um calendário. IconColor escolhe a cor dele e, com a
   rotina rodando, põe o calendário no lugar da imagem configurada, para acompanhar o tema.
@@ -14,7 +14,7 @@ unit HyePeriodButton;
 interface
 
 uses
-  Classes, SysUtils, Types, DateUtils, Controls, Graphics, Buttons, Menus, DateTimePicker;
+  Classes, SysUtils, Types, DateUtils, Controls, Graphics, Buttons, Menus, EditBtn, DateTimePicker;
 
 type
   // Período novo entra no fim, para não mudar o ordinal dos outros. A ordem na tela é MENU_ORDER.
@@ -74,8 +74,8 @@ type
   THyePeriodButton = class(TBitBtn)
   private
     FPopupMenu: TPopupMenu;
-    FStartDatePicker: TDateTimePicker;
-    FEndDatePicker: TDateTimePicker;
+    FStartDatePicker: TCustomControl;   // TDateTimePicker ou TDateEdit
+    FEndDatePicker: TCustomControl;
     FStartDate: TDate;
     FEndDate: TDate;
     FIconColor: TColor;
@@ -100,9 +100,9 @@ type
     function GetEndDate: TDate;
     procedure SetStartDate(const Value: TDate);
     procedure SetEndDate(const Value: TDate);
-    procedure SetStartDatePicker(const Value: TDateTimePicker);
-    procedure SetEndDatePicker(const Value: TDateTimePicker);
-    procedure SetPicker(var AField: TDateTimePicker; AValue: TDateTimePicker);
+    procedure SetStartDatePicker(const Value: TCustomControl);
+    procedure SetEndDatePicker(const Value: TCustomControl);
+    procedure SetPicker(var AField: TCustomControl; AValue: TCustomControl);
     procedure SetIconColor(const Value: TColor);
     function IsStartDateStored: Boolean;
     function IsEndDateStored: Boolean;
@@ -123,8 +123,9 @@ type
     // O período visto do dia AToday. Separador: só o próprio dia.
     class function PeriodRange(PeriodType: TPeriodType; AToday: TDate): TDateRange;
   published
-    property StartDatePicker: TDateTimePicker read FStartDatePicker write SetStartDatePicker;
-    property EndDatePicker: TDateTimePicker read FEndDatePicker write SetEndDatePicker;
+    // Aceitam TDateTimePicker e TDateEdit. Outro tipo de controle dá erro.
+    property StartDatePicker: TCustomControl read FStartDatePicker write SetStartDatePicker;
+    property EndDatePicker: TCustomControl read FEndDatePicker write SetEndDatePicker;
     // Com os campos ligados, são as datas deles. Data limpa vale 0.
     property StartDate: TDate read GetStartDate write SetStartDate stored IsStartDateStored;
     property EndDate: TDate read GetEndDate write SetEndDate stored IsEndDateStored;
@@ -332,19 +333,25 @@ begin
   DoClear(coBothDates);
 end;
 
+procedure ClearField(AField: TCustomControl);
+begin
+  if AField is TDateEdit then
+    TDateEdit(AField).Date := EditBtn.NullDate
+  else if AField is TDateTimePicker then
+    TDateTimePicker(AField).DateTime := DateTimePicker.NullDate;
+end;
+
 procedure THyePeriodButton.DoClear(AOption: TClearOption);
 begin
   if AOption <> coEndDate then
   begin
     FStartDate := 0;
-    if Assigned(FStartDatePicker) then
-      FStartDatePicker.DateTime := NullDate;
+    ClearField(FStartDatePicker);
   end;
   if AOption <> coStartDate then
   begin
     FEndDate := 0;
-    if Assigned(FEndDatePicker) then
-      FEndDatePicker.DateTime := NullDate;
+    ClearField(FEndDatePicker);
   end;
   if Assigned(FOnDatesCleared) then
     FOnDatesCleared(Self);
@@ -446,60 +453,91 @@ end;
 { ---------------------------------------------------------------- Datas }
 
 // Campo que mostra hora recebe ATime; nos demais, só a data muda.
-procedure SetPickerDate(APicker: TDateTimePicker; ADate: TDate; ATime: TTime);
+procedure SetFieldDate(AField: TCustomControl; ADate: TDate; ATime: TTime);
+var
+  Picker: TDateTimePicker;
 begin
-  if APicker.Kind in [dtkTime, dtkDateTime] then
-    APicker.DateTime := ComposeDateTime(ADate, ATime)
-  else
-    APicker.Date := ADate;
+  if AField is TDateEdit then
+    TDateEdit(AField).Date := ADate
+  else if AField is TDateTimePicker then
+  begin
+    Picker := TDateTimePicker(AField);
+    if Picker.Kind in [dtkTime, dtkDateTime] then
+      Picker.DateTime := ComposeDateTime(ADate, ATime)
+    else
+      Picker.Date := ADate;
+  end;
 end;
 
-function PickerDate(APicker: TDateTimePicker; ADefault: TDate): TDate;
+// Data vazia volta como 0.
+function EditDate(AEdit: TDateEdit): TDate;
+var
+  C: Char;
 begin
-  Result := ADefault;
-  if Assigned(APicker) and not APicker.DateIsNull then
-    Result := DateOf(APicker.Date);
+  // Com máscara, o campo apagado à mão fica "  /  /    " e Date ainda devolve a data anterior.
+  for C in AEdit.Text do
+    if C in ['0'..'9', 'A'..'Z', 'a'..'z'] then
+    begin
+      Result := DateOf(AEdit.Date);
+      if Result = DateOf(EditBtn.NullDate) then
+        Result := 0;
+      Exit;
+    end;
+  if AEdit.DefaultToday then
+    Result := Date
+  else
+    Result := 0;
+end;
+
+// A data do campo ligado. Sem campo, ou com ele vazio e AEmpty = False, é ADefault.
+function FieldDate(AField: TCustomControl; ADefault: TDate; AEmpty: Boolean): TDate;
+begin
+  if AField = nil then
+    Exit(ADefault);
+  Result := 0;
+  if AField is TDateEdit then
+    Result := EditDate(TDateEdit(AField))
+  else if not TDateTimePicker(AField).DateIsNull then
+    Exit(DateOf(TDateTimePicker(AField).Date));
+  if (Result = 0) and not AEmpty then
+    Result := ADefault;
 end;
 
 function THyePeriodButton.GetStartDate: TDate;
 begin
   // Podendo limpar, campo esvaziado à mão também é data vazia.
-  if FAllowClear and Assigned(FStartDatePicker) then
-    Result := PickerDate(FStartDatePicker, 0)
-  else
-    Result := PickerDate(FStartDatePicker, FStartDate);
+  Result := FieldDate(FStartDatePicker, FStartDate, FAllowClear);
 end;
 
 function THyePeriodButton.GetEndDate: TDate;
 begin
-  // Podendo limpar, campo esvaziado à mão também é data vazia.
-  if FAllowClear and Assigned(FEndDatePicker) then
-    Result := PickerDate(FEndDatePicker, 0)
-  else
-    Result := PickerDate(FEndDatePicker, FEndDate);
+  Result := FieldDate(FEndDatePicker, FEndDate, FAllowClear);
 end;
 
 procedure THyePeriodButton.SetStartDate(const Value: TDate);
 begin
   FStartDate := DateOf(Value);
   // Ao carregar o form, vale a data do campo, não a que ficou gravada no botão.
-  if Assigned(FStartDatePicker) and not (csLoading in ComponentState) then
-    SetPickerDate(FStartDatePicker, FStartDate, 0);
+  if not (csLoading in ComponentState) then
+    SetFieldDate(FStartDatePicker, FStartDate, 0);
 end;
 
 procedure THyePeriodButton.SetEndDate(const Value: TDate);
 begin
   FEndDate := DateOf(Value);
-  if Assigned(FEndDatePicker) and not (csLoading in ComponentState) then
-    SetPickerDate(FEndDatePicker, FEndDate, EncodeTime(23, 59, 59, 0));
+  if not (csLoading in ComponentState) then
+    SetFieldDate(FEndDatePicker, FEndDate, EncodeTime(23, 59, 59, 0));
 end;
 
-procedure THyePeriodButton.SetPicker(var AField: TDateTimePicker; AValue: TDateTimePicker);
+procedure THyePeriodButton.SetPicker(var AField: TCustomControl; AValue: TCustomControl);
 var
-  Old: TDateTimePicker;
+  Old: TCustomControl;
 begin
   if AField = AValue then
     Exit;
+  if Assigned(AValue) and not (AValue is TDateTimePicker) and not (AValue is TDateEdit) then
+    raise EComponentError.CreateFmt('%s: ligue um TDateTimePicker ou um TDateEdit. %s é %s.',
+      [Name, AValue.Name, AValue.ClassName]);
   Old := AField;
   AField := AValue;
   if Assigned(Old) and (Old <> FStartDatePicker) and (Old <> FEndDatePicker) then
@@ -508,13 +546,13 @@ begin
     AValue.FreeNotification(Self);
 end;
 
-procedure THyePeriodButton.SetStartDatePicker(const Value: TDateTimePicker);
+procedure THyePeriodButton.SetStartDatePicker(const Value: TCustomControl);
 begin
   FStartDate := GetStartDate;
   SetPicker(FStartDatePicker, Value);
 end;
 
-procedure THyePeriodButton.SetEndDatePicker(const Value: TDateTimePicker);
+procedure THyePeriodButton.SetEndDatePicker(const Value: TCustomControl);
 begin
   FEndDate := GetEndDate;
   SetPicker(FEndDatePicker, Value);

@@ -4,7 +4,7 @@ Componentes visuais para [Lazarus](https://www.lazarus-ide.org/) e Free Pascal, 
 
 | Componente | O que faz | Pacote |
 |---|---|---|
-| [`THyePeriodButton`](PeriodButton/README.md) | Botão com menu de períodos prontos (hoje, mês atual, ano anterior...) que preenche um par de `TDateTimePicker` | `PeriodButton/hyebuttonperiod.lpk` |
+| [`THyePeriodButton`](PeriodButton/README.md) | Botão com menu de períodos prontos (hoje, mês atual, ano anterior...) que preenche um par de `TDateTimePicker` ou `TDateEdit` | `PeriodButton/hyebuttonperiod.lpk` |
 | [`THyePanelTitle`](TitlePanel/README.md) | Barra de título própria, com título, subtítulo, versão e botões de janela, no lugar da original do Windows | `TitlePanel/hyetitlepanel.lpk` |
 
 ## Requisitos
@@ -37,6 +37,8 @@ begin
 end;
 ```
 
+`StartDatePicker` e `EndDatePicker` aceitam `TDateTimePicker` e `TDateEdit`. O Object Inspector lista também outros controles, mas ligar um deles dá erro.
+
 `StartDate` e `EndDate` vêm sem hora. Para filtrar uma coluna que guarda hora, use `>= StartDate` e `< EndDate + 1`.
 
 O menu traz estes períodos:
@@ -59,6 +61,7 @@ Com `AllowClear = True` no Object Inspector, o menu ganha as opções **Limpar d
 - `OnDatesCleared` avisa que algo foi limpo. `OnPeriodSelected` não dispara nesse caso.
 - `ClearStartDate`, `ClearEndDate` e `ClearDates` fazem o mesmo por código.
 - Campo vazio mostra o `TextForNullDate` do `TDateTimePicker`, que por padrão é `NULL`. Deixe a propriedade em branco para não mostrar esse texto.
+- `TDateEdit` com `DefaultToday = True` não fica vazio: ao limpar, ele volta para a data de hoje.
 
 ### THyePanelTitle
 
