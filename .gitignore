@@ -34,3 +34,6 @@ backup/
 # Windows
 Thumbs.db
 desktop.ini
+
+# Pacote montado por opm\preparar.ps1
+opm/saida/
