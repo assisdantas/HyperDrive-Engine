@@ -1,0 +1,145 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: hyeperiodbutton.rsamanha
+msgid "Amanhã"
+msgstr ""
+
+#: hyeperiodbutton.rsanoanterior
+msgid "Ano anterior"
+msgstr ""
+
+#: hyeperiodbutton.rsanoatehoje
+msgid "Ano atual até hoje"
+msgstr ""
+
+#: hyeperiodbutton.rsanoatual
+msgid "Ano atual"
+msgstr ""
+
+#: hyeperiodbutton.rsbimestreanterior
+msgid "Bimestre anterior"
+msgstr ""
+
+#: hyeperiodbutton.rsbimestreatual
+msgid "Bimestre atual"
+msgstr ""
+
+#: hyeperiodbutton.rscampoinvalido
+#, object-pascal-format
+msgid "%s: ligue um TDateTimePicker ou um TDateEdit. %s é %s."
+msgstr ""
+
+#: hyeperiodbutton.rshoje
+msgid "Hoje"
+msgstr ""
+
+#: hyeperiodbutton.rslimparasduas
+msgid "Limpar as duas datas"
+msgstr ""
+
+#: hyeperiodbutton.rslimparfinal
+msgid "Limpar data final"
+msgstr ""
+
+#: hyeperiodbutton.rslimparinicial
+msgid "Limpar data inicial"
+msgstr ""
+
+#: hyeperiodbutton.rsmesanterior
+msgid "Mês anterior"
+msgstr ""
+
+#: hyeperiodbutton.rsmesatehoje
+msgid "Mês atual até hoje"
+msgstr ""
+
+#: hyeperiodbutton.rsmesatual
+msgid "Mês atual"
+msgstr ""
+
+#: hyeperiodbutton.rsmesmomesanoanterior
+msgid "Mesmo mês do ano anterior"
+msgstr ""
+
+#: hyeperiodbutton.rsontem
+msgid "Ontem"
+msgstr ""
+
+#: hyeperiodbutton.rsperiodoinvalido
+#, object-pascal-format
+msgid "%s: não existe o período \"%s\". Use os nomes de TPeriodType, como ptMesAtual, ou um traço."
+msgstr ""
+
+#: hyeperiodbutton.rsprimeiraquinzena
+msgid "1ª quinzena do mês"
+msgstr ""
+
+#: hyeperiodbutton.rsproximasemana
+msgid "Próxima semana"
+msgstr ""
+
+#: hyeperiodbutton.rsproximomes
+msgid "Próximo mês"
+msgstr ""
+
+#: hyeperiodbutton.rsproximos15dias
+msgid "Próximos 15 dias"
+msgstr ""
+
+#: hyeperiodbutton.rsproximos30dias
+msgid "Próximos 30 dias"
+msgstr ""
+
+#: hyeperiodbutton.rsproximos7dias
+msgid "Próximos 7 dias"
+msgstr ""
+
+#: hyeperiodbutton.rssegundaquinzena
+msgid "2ª quinzena do mês"
+msgstr ""
+
+#: hyeperiodbutton.rssemanaanterior
+msgid "Semana anterior"
+msgstr ""
+
+#: hyeperiodbutton.rssemanaatual
+msgid "Semana atual"
+msgstr ""
+
+#: hyeperiodbutton.rssemestreanterior
+msgid "Semestre anterior"
+msgstr ""
+
+#: hyeperiodbutton.rssemestreatual
+msgid "Semestre atual"
+msgstr ""
+
+#: hyeperiodbutton.rstrimestreanterior
+msgid "Trimestre anterior"
+msgstr ""
+
+#: hyeperiodbutton.rstrimestreatual
+msgid "Trimestre atual"
+msgstr ""
+
+#: hyeperiodbutton.rsultimos12meses
+msgid "Últimos 12 meses"
+msgstr ""
+
+#: hyeperiodbutton.rsultimos15dias
+msgid "Últimos 15 dias"
+msgstr ""
+
+#: hyeperiodbutton.rsultimos30dias
+msgid "Últimos 30 dias"
+msgstr ""
+
+#: hyeperiodbutton.rsultimos7dias
+msgid "Últimos 7 dias"
+msgstr ""
+
+#: hyeperiodbutton.rsultimos90dias
+msgid "Últimos 90 dias"
+msgstr ""
+
