@@ -28,6 +28,19 @@ O script confere se as versões batem e monta `opm\saida\HyperdriveEngine`, só 
 
 Envie o commit para o `main` e crie a tag `vX.Y.Z` nele, por exemplo `v2.1.0`. O `DownloadZipURL` aponta para o `.zip` que o GitHub gera dessa tag: sem ela, a atualização pelo OPM falha.
 
+Depois da tag, crie a release, que é onde as pessoas procuram o download:
+
+1. No GitHub, abra **Releases > Draft a new release** e escolha a tag.
+2. No título, ponha `Hyperdrive Engine X.Y`. No texto, a parte da versão no `CHANGELOG.md` e como instalar.
+3. Anexe `opm\saida\HyperdriveEngine.zip`, sem mudar o nome: o link `releases/latest/download/HyperdriveEngine.zip` depende dele.
+4. Deixe marcado **Set as the latest release** e publique.
+
+Com o GitHub CLI, o mesmo em um comando, com o texto em `notas.md`:
+
+```powershell
+gh release create vX.Y.Z opm\saida\HyperdriveEngine.zip --verify-tag --latest --title "Hyperdrive Engine X.Y" --notes-file notas.md
+```
+
 ## 4. Enviar ao OPM
 
 Só na primeira vez, ou se os dados abaixo mudarem. Nas versões seguintes, o OPM lê o arquivo de atualização no GitHub e oferece a versão nova sozinho.
