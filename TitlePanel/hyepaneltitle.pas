@@ -11,7 +11,7 @@ unit HyePanelTitle;
   Arrastar a barra move a janela; duplo clique maximiza ou restaura.
 
   Os botões usam ControlImages. Sem lista de imagens, ou com UseGlyphs = True, são desenhados
-  pelo próprio componente na cor de TitleFont, para acompanhar o tema da rotina.
+  pelo próprio componente na cor de TitleFont, para acompanhar o tema da aplicação.
 
   Com TabStop = True, a barra entra na ordem do Tab: as setas trocam de botão, Enter ou espaço
   aperta. Os leitores de tela veem os botões de qualquer jeito (hyetitleaccess.pas).

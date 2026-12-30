@@ -3,7 +3,7 @@
   É essa pasta que se escolhe no Online Package Manager: ele empacota tudo o que encontra, e na
   pasta de trabalho há saída de compilação e cópias de segurança.
 
-  Antes, confere se a versão é a mesma nos dois pacotes, no CHANGELOG e no arquivo de atualização.
+  Antes, confere se a versão é a mesma em todos os pacotes, no CHANGELOG e no arquivo de atualização.
   Não envia nada.
 #>
 #requires -Version 7
@@ -13,11 +13,13 @@ $saida = Join-Path $PSScriptRoot 'saida'
 $nome = 'HyperdriveEngine'
 
 $versoes = [ordered]@{}
-foreach ($lpk in 'PeriodButton\hyebuttonperiod.lpk', 'TitlePanel\hyetitlepanel.lpk') {
+$json = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot "update_$nome.json") | ConvertFrom-Json
+# Um .lpk por componente, na pasta dele. As cópias em backup ficam um nível abaixo.
+foreach ($lpk in Get-ChildItem "$raiz\*\*.lpk" | ForEach-Object { "$($_.Directory.Name)\$($_.Name)" }) {
+  if ((Split-Path $lpk -Leaf) -notin $json.UpdateLazPackages.Name) { throw "$lpk não está no update_$nome.json." }
   $v = ([xml](Get-Content -Raw -Encoding UTF8 (Join-Path $raiz $lpk))).CONFIG.Package.Version | Where-Object Major
   $versoes[$lpk] = '{0}.{1}.{2}.{3}' -f [int]$v.Major, [int]$v.Minor, [int]$v.Release, [int]$v.Build
 }
-$json = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot "update_$nome.json") | ConvertFrom-Json
 foreach ($p in $json.UpdateLazPackages) { $versoes["update_$nome.json, $($p.Name)"] = $p.Version }
 if ($json.UpdatePackageData.DownloadZipURL -notmatch '/v(\d+\.\d+\.\d+)\.zip$') { throw 'DownloadZipURL não termina em /vX.Y.Z.zip.' }
 $versoes["update_$nome.json, DownloadZipURL"] = "$($Matches[1]).0"

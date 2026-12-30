@@ -1,0 +1,8 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: hyenotification.rssemform
+#, object-pascal-format
+msgid "%s: não há form para mostrar o aviso."
+msgstr ""
+

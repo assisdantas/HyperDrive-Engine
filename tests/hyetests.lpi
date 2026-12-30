@@ -32,6 +32,24 @@
         <PackageName Value="hyetitlepanel"/>
       </Item>
       <Item>
+        <PackageName Value="hyepanelloading"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyeeditnumber"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyeeditdaterange"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyeeditsearch"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyecardinfo"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyenotify"/>
+      </Item>
+      <Item>
         <PackageName Value="LCL"/>
       </Item>
       <Item>
@@ -59,6 +77,34 @@
         <Filename Value="testpaneltitle.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
+      <Unit>
+        <Filename Value="testloadingpanel.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testnumberedit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testdaterange.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testsearchedit.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testinfocard.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testnotification.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testcompleta.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
@@ -69,7 +115,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="..\HyEUnidades"/>
+      <OtherUnitFiles Value="..\HyEUnidades;..\demos\completa"/>
       <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Linking>

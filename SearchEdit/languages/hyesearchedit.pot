@@ -1,0 +1,11 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: hyesearchedit.rslimpar
+msgid "Limpar (Esc)"
+msgstr ""
+
+#: hyesearchedit.rspesquisar
+msgid "Pesquisar"
+msgstr ""
+

@@ -1,5 +1,7 @@
 # THyePeriodButton
 
+Para uma tela nova, veja também o [`THyeDateRangeEdit`](../DateRange/README.md), que já traz os dois campos.
+
 Botão com menu de períodos prontos que preenche um par de campos de data. Pacote: `hyebuttonperiod.lpk`. Unit: `HyePeriodButton`.
 
 ## Uso

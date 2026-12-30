@@ -8,9 +8,11 @@ A mesma versão, nestes lugares:
 
 | Arquivo | O que mudar |
 |---|---|
-| `PeriodButton/hyebuttonperiod.lpk`, `TitlePanel/hyetitlepanel.lpk` | Em **Opções do pacote > Integração com a IDE**, ou na linha `Version` |
-| `opm/update_HyperdriveEngine.json` | `Version` dos dois pacotes e o número no fim de `DownloadZipURL` |
-| `CHANGELOG.md` | Título da versão, com a data |
+| Os `.lpk` de todos os componentes | Em **Opções do pacote > Integração com a IDE**, ou na linha `Version` |
+| `opm/update_HyperdriveEngine.json` | `Version` de cada pacote e o número no fim de `DownloadZipURL` |
+| `CHANGELOG.md` | Título da versão, com a data, no lugar de "Não lançada" |
+
+Componente novo precisa também de uma entrada em `opm/update_HyperdriveEngine.json`. Mude esse arquivo só no lançamento: o OPM lê o que está no `main`.
 
 ## 2. Testar e montar o pacote
 
@@ -24,14 +26,14 @@ O script confere se as versões batem e monta `opm\saida\HyperdriveEngine`, só 
 
 ## 3. Publicar no GitHub
 
-Envie o commit para o `main` e crie a tag `vX.Y.Z` nele, por exemplo `v2.0.0`. O `DownloadZipURL` aponta para o `.zip` que o GitHub gera dessa tag: sem ela, a atualização pelo OPM falha.
+Envie o commit para o `main` e crie a tag `vX.Y.Z` nele, por exemplo `v2.1.0`. O `DownloadZipURL` aponta para o `.zip` que o GitHub gera dessa tag: sem ela, a atualização pelo OPM falha.
 
 ## 4. Enviar ao OPM
 
 Só na primeira vez, ou se os dados abaixo mudarem. Nas versões seguintes, o OPM lê o arquivo de atualização no GitHub e oferece a versão nova sozinho.
 
 1. No Lazarus, abra **Pacote > Online Package Manager** e escolha **Criar repositório de pacote** (*Create repository package*).
-2. Escolha a pasta `opm\saida\HyperdriveEngine`. Os dois pacotes devem aparecer marcados.
+2. Escolha a pasta `opm\saida\HyperdriveEngine`. Todos os pacotes devem aparecer marcados.
 3. Preencha:
 
 | Campo | Valor |
@@ -41,12 +43,12 @@ Só na primeira vez, ou se os dados abaixo mudarem. Nas versões seguintes, o OP
 | Home page | `https://github.com/assisdantas/HyperDrive-Engine` |
 | Update link (JSON) | `https://raw.githubusercontent.com/assisdantas/HyperDrive-Engine/main/opm/update_HyperdriveEngine.json` |
 | Community description | O texto abaixo |
-| Lazarus compatibility, nos dois pacotes | `4.8.0` |
-| FPC compatibility, nos dois pacotes | `3.2.2` |
-| Supported widgetsets, nos dois pacotes | `win32/win64` |
+| Lazarus compatibility, em cada pacote | `4.8.0` |
+| FPC compatibility, em cada pacote | `3.2.2` |
+| Supported widgetsets, em cada pacote | `win32/win64` |
 
 ```text
-Two visual components for Windows desktop applications. THyePeriodButton: a button with a menu of ready-made periods (today, current month, last year...) that fills a pair of TDateTimePicker or TDateEdit. THyePanelTitle: a custom title bar with title, subtitle, version and window buttons that replaces the Windows one and keeps borders, shadow and snapping. Default texts in Brazilian Portuguese, translatable. Windows only.
+Nine visual components for Windows desktop applications. THyePeriodButton: a button with a menu of ready-made periods (today, current month, last year...) that fills a pair of TDateTimePicker or TDateEdit. THyePanelTitle: a custom title bar with title, subtitle, version and window buttons that replaces the Windows one and keeps borders, shadow and snapping. THyeLoadingPanel: a wait panel with ring, text and progress bar that keeps animating while the application is blocked by a query. THyeCurrencyEdit and THyeNumberEdit: edits for money and numbers with an exact Currency value. THyeDateRangeEdit: two date fields plus the period menu in a single component. THyeSearchEdit: a search box that waits until the user stops typing before searching. THyeInfoCard: a dashboard card with title, highlighted value and detail. THyeNotification: short stacked messages in the corner of the form that close by themselves. Default texts in Brazilian Portuguese, translatable. Windows only.
 ```
 
 4. Deixe desmarcada a opção de criar o JSON de atualização: ele já existe no repositório. Clique em **Submeter** (*Submit*).

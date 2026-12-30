@@ -12,7 +12,11 @@ program hyetests;
 
 uses
   Interfaces, Classes, SysUtils, Forms, ConsoleTestRunner,
-  HyeTestCase, TestPeriodRange, TestPeriodButton, TestPanelTitle,
+  HyeTestCase, TestPeriodRange, TestPeriodButton, TestPanelTitle, TestLoadingPanel, TestNumberEdit, TestDateRange,
+  TestSearchEdit,
+  TestInfoCard,
+  TestNotification,
+  TestCompleta,
   TestHyeUtils;
 
 type

@@ -1,0 +1,20 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: hyedaterangeedit.rsate
+msgid "até"
+msgstr ""
+
+#: hyedaterangeedit.rsfaltafinal
+msgid "Informe a data final."
+msgstr ""
+
+#: hyedaterangeedit.rsfaltainicial
+msgid "Informe a data inicial."
+msgstr ""
+
+#: hyedaterangeedit.rsinvertido
+#, object-pascal-format
+msgid "A data inicial (%s) é maior que a final (%s)."
+msgstr ""
+

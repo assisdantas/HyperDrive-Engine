@@ -26,10 +26,25 @@
     </RunParams>
     <RequiredPackages>
       <Item>
-        <PackageName Value="DateTimeCtrls"/>
+        <PackageName Value="hyebuttonperiod"/>
       </Item>
       <Item>
-        <PackageName Value="hyebuttonperiod"/>
+        <PackageName Value="hyeeditdaterange"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyeeditsearch"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyeeditnumber"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyecardinfo"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyepanelloading"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyenotify"/>
       </Item>
       <Item>
         <PackageName Value="hyetitlepanel"/>

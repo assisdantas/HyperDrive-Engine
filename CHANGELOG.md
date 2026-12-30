@@ -2,6 +2,20 @@
 
 As mudanças que podem exigir ajuste em aplicações existentes estão em **Atenção ao atualizar**.
 
+## 2.1 (30/12/2026)
+
+Seis pacotes novos. Os componentes da 2.0 não mudaram: os forms existentes abrem sem alteração.
+
+### Novo
+
+- Componente `THyeLoadingPanel`: aviso de espera com anel, texto e progresso. O anel gira mesmo com a aplicação parada numa consulta. Demonstração em `demos/espera`.
+- Componentes `THyeCurrencyEdit` e `THyeNumberEdit`: campos de valor em reais e de número, com valor exato em `Currency`. Texto ambíguo não entra. Demonstração em `demos/valores`.
+- Componente `THyeDateRangeEdit`: dois campos de data com o menu de períodos, um só `OnChange` por mudança e a conferência do intervalo. Demonstração em `demos/intervalo`.
+- Componente `THyeSearchEdit`: campo de pesquisa que espera o usuário parar de digitar, com lupa, botão de limpar e teclas. Demonstração em `demos/pesquisa`.
+- Componente `THyeInfoCard`: cartão com título, valor em destaque, detalhe, faixa de cor, ícone e clique. Demonstração em `demos/cartoes`.
+- Componente `THyeNotification`: avisos de informação, sucesso, alerta e erro no canto do form, sem tirar o foco. Demonstração em `demos/avisos`.
+- A demonstração `demos/completa` usa todos os componentes no mesmo form, e os testes a abrem e operam.
+
 ## 2.0 (30/12/2026)
 
 Primeira versão estável. Dos componentes, nenhuma propriedade, evento ou método da 1.1 mudou de nome: os forms existentes abrem sem alteração.

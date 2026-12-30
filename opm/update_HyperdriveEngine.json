@@ -1,7 +1,7 @@
 {
   "UpdatePackageData" : {
     "DisableInOPM" : false,
-    "DownloadZipURL" : "https://github.com/assisdantas/HyperDrive-Engine/archive/refs/tags/v2.0.0.zip",
+    "DownloadZipURL" : "https://github.com/assisdantas/HyperDrive-Engine/archive/refs/tags/v2.1.0.zip",
     "Name" : "HyperdriveEngine"
   },
   "UpdateLazPackages" : [
@@ -9,13 +9,49 @@
       "ForceNotify" : false,
       "InternalVersion" : 1,
       "Name" : "hyebuttonperiod.lpk",
-      "Version" : "2.0.0.0"
+      "Version" : "2.1.0.0"
     },
     {
       "ForceNotify" : false,
       "InternalVersion" : 1,
       "Name" : "hyetitlepanel.lpk",
-      "Version" : "2.0.0.0"
+      "Version" : "2.1.0.0"
+    },
+    {
+      "ForceNotify" : false,
+      "InternalVersion" : 1,
+      "Name" : "hyeeditdaterange.lpk",
+      "Version" : "2.1.0.0"
+    },
+    {
+      "ForceNotify" : false,
+      "InternalVersion" : 1,
+      "Name" : "hyecardinfo.lpk",
+      "Version" : "2.1.0.0"
+    },
+    {
+      "ForceNotify" : false,
+      "InternalVersion" : 1,
+      "Name" : "hyepanelloading.lpk",
+      "Version" : "2.1.0.0"
+    },
+    {
+      "ForceNotify" : false,
+      "InternalVersion" : 1,
+      "Name" : "hyenotify.lpk",
+      "Version" : "2.1.0.0"
+    },
+    {
+      "ForceNotify" : false,
+      "InternalVersion" : 1,
+      "Name" : "hyeeditnumber.lpk",
+      "Version" : "2.1.0.0"
+    },
+    {
+      "ForceNotify" : false,
+      "InternalVersion" : 1,
+      "Name" : "hyeeditsearch.lpk",
+      "Version" : "2.1.0.0"
     }
   ]
 }

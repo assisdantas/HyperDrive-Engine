@@ -6,20 +6,26 @@ Componentes visuais para [Lazarus](https://www.lazarus-ide.org/) e Free Pascal, 
 |---|---|---|
 | [`THyePeriodButton`](PeriodButton/README.md) | Botão com menu de períodos prontos (hoje, mês atual, ano anterior...) que preenche um par de `TDateTimePicker` ou `TDateEdit` | `PeriodButton/hyebuttonperiod.lpk` |
 | [`THyePanelTitle`](TitlePanel/README.md) | Barra de título própria, com título, subtítulo, versão e botões de janela, no lugar da original do Windows | `TitlePanel/hyetitlepanel.lpk` |
+| [`THyeLoadingPanel`](LoadingPanel/README.md) | Aviso de espera com anel, texto e progresso, que continua animado com a aplicação parada numa consulta | `LoadingPanel/hyepanelloading.lpk` |
+| [`THyeCurrencyEdit` e `THyeNumberEdit`](NumberEdit/README.md) | Campos de valor em reais e de número, com valor exato, limites e colagem conferida | `NumberEdit/hyeeditnumber.lpk` |
+| [`THyeDateRangeEdit`](DateRange/README.md) | Intervalo de datas pronto: dois campos com o menu de períodos e a conferência das datas | `DateRange/hyeeditdaterange.lpk` |
+| [`THyeSearchEdit`](SearchEdit/README.md) | Campo de pesquisa que espera o usuário parar de digitar para pesquisar | `SearchEdit/hyeeditsearch.lpk` |
+| [`THyeInfoCard`](InfoCard/README.md) | Cartão com título, valor em destaque e detalhe, para painéis | `InfoCard/hyecardinfo.lpk` |
+| [`THyeNotification`](Notification/README.md) | Avisos curtos no canto do form, que somem sozinhos | `Notification/hyenotify.lpk` |
 
 Há também a unit [`hyeutils`](HyEUnidades/README.md), com funções para grades e campos.
 
-![Demonstração: consulta de pedidos com a barra de título e o botão de período](docs/demo-completa.png)
+![Demonstração: consulta de pedidos com todos os componentes](docs/demo-completa.png)
 
 ## Requisitos
 
-- Windows, 32 ou 64 bits. O `THyePanelTitle` usa a API do Windows e não compila em outros sistemas.
+- Windows, 32 ou 64 bits. O `THyePanelTitle` e o `THyeLoadingPanel` usam a API do Windows e não compilam em outros sistemas.
 - Lazarus com FPC 3.2.2. Testado no Lazarus 4.8, em 32 e 64 bits.
 
 ## Instalação
 
 1. Baixe ou clone este repositório.
-2. No Lazarus, abra o `.lpk` do componente que for usar. Os pacotes são independentes.
+2. No Lazarus, abra o `.lpk` do componente que for usar. Os pacotes são independentes, menos o do `THyeDateRangeEdit`, que usa o do `THyePeriodButton`.
 3. Compile o pacote, instale e confirme a recompilação da IDE.
 4. O componente aparece na aba `Hyperdrive Engine` da paleta.
 
@@ -50,22 +56,28 @@ O `BorderStyle` do form define o tipo de janela: `bsSizeable` mantém a borda, a
 |---|---|
 | [`demos/periodo`](demos/periodo) | O botão com `TDateTimePicker` e `TDateEdit`, períodos futuros, limpeza e eventos |
 | [`demos/titulo`](demos/titulo) | A barra em cada tipo de janela, em form modal e em form embutido |
-| [`demos/completa`](demos/completa) | Uma consulta com os dois componentes, filtro por período e totais. Usa a `hyeutils` |
+| [`demos/completa`](demos/completa) | Uma consulta de pedidos com todos os componentes no mesmo form: filtros, cartões, espera e avisos. Usa a `hyeutils` |
+| [`demos/espera`](demos/espera) | O painel de espera com a aplicação parada por 10 segundos e num lote com progresso |
+| [`demos/valores`](demos/valores) | Os campos de valor e de número no total de um item de pedido |
+| [`demos/intervalo`](demos/intervalo) | O intervalo de datas, com a conferência e a data vazia |
+| [`demos/pesquisa`](demos/pesquisa) | O campo de pesquisa filtrando uma lista e contando as pesquisas |
+| [`demos/cartoes`](demos/cartoes) | Uma linha de cartões que divide a largura do form |
+| [`demos/avisos`](demos/avisos) | Os quatro tipos de aviso, empilhados |
 
-Registre os dois pacotes no Lazarus antes de abri-las. Nenhuma precisa de banco de dados.
+Registre os oito pacotes no Lazarus antes de abri-las. Nenhuma precisa de banco de dados.
 
 ## Testes
 
-O projeto [`tests/hyetests.lpi`](tests/hyetests.lpi) testa o cálculo dos períodos, os campos de data, o comportamento da janela e a unit `hyeutils`. Com os dois pacotes registrados no Lazarus, compile e rode a partir da pasta do repositório:
+O projeto [`tests/hyetests.lpi`](tests/hyetests.lpi) testa o cálculo dos períodos, os campos de data, o comportamento da janela, o painel de espera, os campos de valor, o intervalo de datas, o campo de pesquisa, o cartão, os avisos, a unit `hyeutils` e a demonstração completa. Com os oito pacotes registrados no Lazarus, compile e rode a partir da pasta do repositório:
 
 ```powershell
 lazbuild tests\hyetests.lpi
 tests\bin\hyetests-x86_64.exe
 ```
 
-No Lazarus de 32 bits, o executável é `hyetests-i386.exe`. Os testes levam cerca de 30 segundos e abrem janelas de verdade: não use o mouse nem o teclado enquanto rodam.
+No Lazarus de 32 bits, o executável é `hyetests-i386.exe`. Os testes levam cerca de um minuto e abrem janelas de verdade: não use o mouse nem o teclado enquanto rodam.
 
-Teste ignorado com a mensagem "Defeito conhecido" é um problema já identificado e ainda sem correção.
+Teste ignorado com a mensagem "Defeito conhecido" é um problema já identificado e ainda sem correção. O do teclado no painel de espera também é ignorado se a janela do teste não ficar na frente.
 
 ## Contribuição
 

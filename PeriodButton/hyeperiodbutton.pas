@@ -4,7 +4,7 @@ unit HyePeriodButton;
   preenche um par de campos de data, TDateTimePicker ou TDateEdit.
 
   Sem Images nem Glyph, o botão desenha um calendário. IconColor escolhe a cor dele e, com a
-  rotina rodando, põe o calendário no lugar da imagem configurada, para acompanhar o tema.
+  aplicação rodando, põe o calendário no lugar da imagem configurada, para acompanhar o tema.
 
   MenuPeriods escolhe os períodos do menu e a ordem deles.
   ShowFuturePeriods acrescenta ao menu os períodos que vão além de hoje.
@@ -102,10 +102,8 @@ type
     function GetMenuPeriods: TStrings;
     procedure SetMenuPeriods(const Value: TStrings);
     procedure MenuPeriodsChange(Sender: TObject);
-    function IsMenuPeriodsStored: Boolean;
     procedure MenuItemClick(Sender: TObject);
     procedure ClearItemClick(Sender: TObject);
-    procedure DoClear(AOption: TClearOption);
     procedure MenuPopup(Sender: TObject);
     function GetStartDate: TDate;
     function GetEndDate: TDate;
@@ -125,6 +123,9 @@ type
     procedure UpdateIcon;
     procedure DrawCalendar(AColor: TColor);
   protected
+    // Usados pelo THyeDateRangeEdit.
+    function IsMenuPeriodsStored: Boolean;
+    procedure DoClear(AOption: TClearOption); virtual;
     procedure CreateWnd; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
@@ -132,7 +133,7 @@ type
     destructor Destroy; override;
     procedure Click; override;
     procedure ScaleFontsPPI(const AToPPI: Integer; const AProportion: Double); override;
-    procedure ApplyPeriod(PeriodType: TPeriodType);
+    procedure ApplyPeriod(PeriodType: TPeriodType); virtual;
     // Esvaziam os campos. Funcionam mesmo com AllowClear = False.
     procedure ClearStartDate;
     procedure ClearEndDate;
@@ -317,7 +318,8 @@ var
   Line: string;
   Period: TPeriodType;
 begin
-  if csLoading in ComponentState then
+  // Dentro do THyeDateRangeEdit, quem carrega é o dono.
+  if (csLoading in ComponentState) or (Assigned(Owner) and (csLoading in Owner.ComponentState)) then
     Exit;
   for Line in TStrings(Sender) do
     if (Trim(Line) <> '') and not FindPeriod(Line, Period) then

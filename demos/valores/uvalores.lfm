@@ -1,0 +1,123 @@
+object frmValores: TfrmValores
+  Left = 300
+  Height = 250
+  Top = 150
+  Width = 520
+  Caption = 'Campos de valor e de número'
+  ClientHeight = 250
+  ClientWidth = 520
+  DesignTimePPI = 96
+  Position = poScreenCenter
+  LCLVersion = '4.8.0.0'
+  object lblCodigo: TLabel
+    Left = 16
+    Height = 15
+    Top = 16
+    Width = 110
+    Caption = 'Código do produto'
+  end
+  object HyeNumberCodigo: THyeNumberEdit
+    Left = 16
+    Height = 23
+    Top = 34
+    Width = 110
+    TabOrder = 0
+    TextHint = 'Só números'
+    OnChange = CampoChange
+  end
+  object lblQuantidade: TLabel
+    Left = 142
+    Height = 15
+    Top = 16
+    Width = 110
+    Caption = 'Quantidade'
+  end
+  object HyeNumberQuantidade: THyeNumberEdit
+    Left = 142
+    Height = 23
+    Top = 34
+    Width = 110
+    Decimals = 3
+    MaxValue = 99999
+    ShowThousands = True
+    TabOrder = 1
+    Value = 12.5
+    OnChange = CampoChange
+    ValueEmpty = False
+  end
+  object lblPreco: TLabel
+    Left = 268
+    Height = 15
+    Top = 16
+    Width = 110
+    Caption = 'Preço unitário'
+  end
+  object HyeCurrencyPreco: THyeCurrencyEdit
+    Left = 268
+    Height = 23
+    Top = 34
+    Width = 110
+    TabOrder = 2
+    Value = 199.9
+    OnChange = CampoChange
+  end
+  object lblDesconto: TLabel
+    Left = 394
+    Height = 15
+    Top = 16
+    Width = 110
+    Caption = 'Desconto (%)'
+  end
+  object HyeNumberDesconto: THyeNumberEdit
+    Left = 394
+    Height = 23
+    Top = 34
+    Width = 110
+    Decimals = 2
+    MaxValue = 100
+    TabOrder = 3
+    OnChange = CampoChange
+  end
+  object lblTotal: TLabel
+    Left = 268
+    Height = 15
+    Top = 78
+    Width = 110
+    Caption = 'Total'
+  end
+  object HyeCurrencyTotal: THyeCurrencyEdit
+    Left = 268
+    Height = 23
+    Top = 96
+    Width = 236
+    ReadOnly = True
+    TabOrder = 4
+    TabStop = False
+    Value = 2498.75
+  end
+  object lblSituacao: TLabel
+    Left = 16
+    Height = 15
+    Top = 99
+    Width = 236
+    Caption = 'Informe o código do produto.'
+  end
+  object lblAjuda: TLabel
+    Left = 16
+    Height = 60
+    Top = 136
+    Width = 488
+    AutoSize = False
+    Caption = 'Tente digitar letras, usar o ponto do teclado numérico, colar "R$ 1.234,56" ou "1.5" no preço e pôr mais de 100 no desconto. O total muda a cada tecla.'
+    WordWrap = True
+  end
+  object btnLimpar: TButton
+    Left = 16
+    Height = 28
+    Top = 206
+    Width = 110
+    Caption = 'Limpar'
+    OnClick = btnLimparClick
+    TabOrder = 5
+  end
+end

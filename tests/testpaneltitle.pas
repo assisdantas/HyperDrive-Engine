@@ -513,7 +513,7 @@ begin
   AssertFalse('duplo clique não maximiza', FPanel.Maximized);
 end;
 
-// Há rotina com bsNone e BorderIcons = []: os botões dela não podem sumir.
+// Há aplicação com bsNone e BorderIcons = []: os botões dela não podem sumir.
 procedure TTestPanelTitle.BorderlessIgnoresBorderIcons;
 begin
   FForm.BorderIcons := [];

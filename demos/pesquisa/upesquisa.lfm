@@ -1,0 +1,47 @@
+object frmPesquisa: TfrmPesquisa
+  Left = 300
+  Height = 320
+  Top = 150
+  Width = 440
+  Caption = 'Campo de pesquisa'
+  ClientHeight = 320
+  ClientWidth = 440
+  DesignTimePPI = 96
+  Position = poScreenCenter
+  LCLVersion = '4.8.0.0'
+  OnCreate = FormCreate
+  object HyeSearchEdit1: THyeSearchEdit
+    Left = 16
+    Height = 23
+    Top = 16
+    Width = 408
+    OnSearch = HyeSearchEdit1Search
+    ResultControl = lstResultado
+    TabOrder = 0
+    TextHint = 'Pesquisar produto'
+  end
+  object lstResultado: TListBox
+    Left = 16
+    Height = 180
+    Top = 48
+    Width = 408
+    ItemHeight = 0
+    TabOrder = 1
+  end
+  object lblSituacao: TLabel
+    Left = 16
+    Height = 15
+    Top = 236
+    Width = 408
+    Caption = 'Pesquisas feitas: 0'
+  end
+  object lblAjuda: TLabel
+    Left = 16
+    Height = 50
+    Top = 262
+    Width = 408
+    AutoSize = False
+    Caption = 'Digite "arroz" sem parar: conta uma pesquisa só. Enter pesquisa na hora, Esc limpa e a seta para baixo vai para a lista.'
+    WordWrap = True
+  end
+end

@@ -1,0 +1,12 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: hyeloadingpanel.rsaguarde
+msgid "Aguarde..."
+msgstr ""
+
+#: hyeloadingpanel.rssemparent
+#, object-pascal-format
+msgid "%s: defina o Parent antes de BeginWait."
+msgstr ""
+
