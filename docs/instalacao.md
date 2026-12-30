@@ -62,5 +62,6 @@ A unit `hyeutils`, da pasta `HyEUnidades`, não tem pacote: copie-a para o proje
 |---|---|
 | "Broken dependency" ou pacote não encontrado | O pacote não está registrado nesta instalação do Lazarus. Abra o `.lpk` nela uma vez, ou use `--add-package-link` |
 | "Classe não encontrada" ao abrir o form | O pacote não está instalado na IDE. Cancele, sem deixar o Lazarus remover o componente, e instale o pacote |
+| Faltam componentes na aba `Hyperdrive Engine` | A paleta foi personalizada e guardou a lista antiga da aba. Em **Ferramentas > Opções > Paleta de Componentes**, use **Restaurar padrões**. Isso desfaz a personalização de todas as abas |
 | O componente muda na aplicação, mas não no designer | Falta recompilar a IDE |
 | Duas instalações do Lazarus | Cada uma tem o seu registro de pacotes: repita a instalação nas duas |
