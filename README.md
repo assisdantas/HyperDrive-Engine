@@ -84,6 +84,10 @@ As propriedades e os eventos de cada componente estão no README da pasta dele.
 
 O projeto [`project1.lpi`](TitlePanel/Nova%20pasta/project1.lpi), em `TitlePanel/Nova pasta`, usa os dois componentes no mesmo form. Instale os dois pacotes antes de abri-lo.
 
+## Unit utilitária
+
+A unit [`hyeutils`](HyEUnidades/README.md) tem funções para grades, campos e texto.
+
 ## Contribuição
 
 Relatos de bugs, sugestões e pull requests são bem-vindos. Antes de enviar uma mudança, compile os pacotes em 32 e 64 bits e confira o resultado na demonstração.
