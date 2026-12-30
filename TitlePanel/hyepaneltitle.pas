@@ -11,18 +11,26 @@ unit HyePanelTitle;
   Arrastar a barra move a janela; duplo clique maximiza ou restaura.
 
   Os botões usam ControlImages. Sem lista de imagens, ou com UseGlyphs = True, são desenhados
-  pelo próprio componente na cor de TitleFont, para acompanhar o tema da rotina. }
+  pelo próprio componente na cor de TitleFont, para acompanhar o tema da rotina.
+
+  Com TabStop = True, a barra entra na ordem do Tab: as setas trocam de botão, Enter ou espaço
+  aperta. Os leitores de tela veem os botões de qualquer jeito (hyetitleaccess.pas).
+
+  Copyright (C) 2025-2026 assisdantas. LGPL com exceção de ligação: veja LICENSE. }
 
 {$mode ObjFPC}{$H+}
 
 interface
 
 uses
-  Classes, SysUtils, Types, LCLType, LMessages, LazUTF8, Windows,
-  Controls, ExtCtrls, Graphics, Forms, ImgList;
+  Classes, SysUtils, Types, LCLType, LMessages, LazUTF8, Windows, MultiMon,
+  Controls, ExtCtrls, Graphics, Forms, ImgList, HyeTitleAccess;
 
 type
   TWindowActionEvent = procedure(Sender: TObject) of object;
+
+  // O mesmo tipo, para quando outra unit da aplicação tiver um com o nome curto.
+  THyeWindowActionEvent = TWindowActionEvent;
 
   THyeTitleButton = (tbNone, tbClose, tbMaximize, tbMinimize);
 
@@ -42,6 +50,7 @@ type
     FUseGlyphs: Boolean;
     FHideCaption: Boolean;
     FHookedForm: HWND;          // form que está sem a barra original
+    FSkipErase: Boolean;        // o fundo é pintado por PaintFullClient
     FFrameOverdrawn: Boolean;   // o Windows foi visto desenhando a moldura antiga
     FShowMinimizeButton: Boolean;
     FShowMaximizeButton: Boolean;
@@ -55,9 +64,14 @@ type
     FVersionFont: TFont;
 
     FMaximized: Boolean;
+    FReported: Boolean;         // o último estado avisado por OnMaximize ou OnRestore
+    FOpened: Boolean;           // a barra já apareceu na tela
     FNormalBounds: TRect;       // lugar da janela fora do maximizado
     FHot: THyeTitleButton;      // botão sob o mouse
     FDown: THyeTitleButton;     // botão apertado
+    FKeyButton: THyeTitleButton;   // botão com o foco do teclado
+    FAccess: THyeTitleAccess;      // o que o leitor de tela recebeu
+    FAccessRef: IUnknown;          // mantém FAccess vivo
     FDragArmed: Boolean;        // apertou na barra; vira arrasto quando o mouse andar
     FDragStart: TPoint;
 
@@ -96,6 +110,17 @@ type
     function DrawsGlyphs: Boolean;
     function IsButtonVisible(AButton: THyeTitleButton): Boolean;
     function IsButtonEnabled(AButton: THyeTitleButton): Boolean;
+    function ButtonCaption(AButton: THyeTitleButton): string;
+    procedure PressButton(AButton: THyeTitleButton);
+    procedure QueuedPress(Data: PtrInt);
+    procedure SetKeyButton(AButton: THyeTitleButton);
+    function NextButton(AFrom, AStep: Integer): THyeTitleButton;
+    function ButtonNumber(AButton: THyeTitleButton): Integer;
+    function AccessObject: IUnknown;
+    procedure NotifyName(AButton: THyeTitleButton);
+    procedure LeaveSnap;
+    procedure SnapClick(APressed: Boolean);
+    function SnapsAt(const AScreen: TPoint): Boolean;
     function ButtonImageIndex(AButton: THyeTitleButton): Integer;
     function ButtonsLeft: Integer;
     procedure SetHot(AButton: THyeTitleButton);
@@ -104,6 +129,8 @@ type
     procedure PaintLabel(const AText: string; AFont: TFont; const ARect: TRect; AAlign: TAlignment);
 
     function OwnerForm: TForm;
+    function IsEmbedded: Boolean;
+    procedure ReportState(Data: PtrInt);
     procedure HookCaption;
     procedure UnhookCaption;
     function DrawsFrame: Boolean;
@@ -126,6 +153,9 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseLeave; override;
+    procedure DoEnter; override;
+    procedure DoExit; override;
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -193,10 +223,18 @@ implementation
 // Ícones da paleta; as imagens estão em icons\.
 {$R hyepaneltitle_icons.res}
 
+resourcestring
+  rsFechar = 'Fechar';
+  rsMinimizar = 'Minimizar';
+  rsMaximizar = 'Maximizar';
+  rsRestaurar = 'Restaurar';
+  rsTitulo = 'Título';
+  rsSubtitulo = 'Subtítulo';
+
 const
   // Medidas a 96 DPI.
   MARGIN = 8;
-  SUBTITLE_TOP = 40;
+  SUBTITLE_TOP = 40;    // desce se o título for mais alto
   IMAGE_SIZE = 20;
   GLYPH_WIDTH = 44;     // área de clique do botão desenhado
   GLYPH_HEIGHT = 32;
@@ -211,6 +249,7 @@ const
   WM_NCUAHDRAWFRAME = $00AF;
   WM_DWMCOMPOSITIONCHANGED = $031E;
   WM_DWMNCRENDERINGCHANGED = $031F;
+  TME_NONCLIENT = $10;
 
 type
   TSubclassProc = function(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM;
@@ -221,11 +260,60 @@ function SetWindowSubclass(AWnd: HWND; AProc: TSubclassProc; AId, AData: PtrUInt
   external 'comctl32.dll' index 410;
 function RemoveWindowSubclass(AWnd: HWND; AProc: TSubclassProc; AId: PtrUInt): BOOL; stdcall;
   external 'comctl32.dll' index 412;
+function GetWindowSubclass(AWnd: HWND; AProc: TSubclassProc; AId: PtrUInt; AData: PPtrUInt): BOOL; stdcall;
+  external 'comctl32.dll' index 411;
 function DefSubclassProc(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
   external 'comctl32.dll' index 413;
 
 function DwmGetWindowAttribute(AWnd: HWND; AAttribute: DWORD; AValue: Pointer; ASize: DWORD): HRESULT; stdcall;
   external 'dwmapi.dll';
+
+type
+  TGetDpiForWindow = function(AWnd: HWND): UINT; stdcall;
+  TGetSystemMetricsForDpi = function(AIndex: Integer; ADpi: UINT): Integer; stdcall;
+  TAdjustWindowRectExForDpi = function(ARect: PRECT; AStyle: DWORD; AMenu: BOOL; AExStyle: DWORD; ADpi: UINT): BOOL; stdcall;
+
+var
+  // Do Windows 10 1607 em diante; nil nos mais antigos, que têm uma escala só.
+  GetDpiForWindow: TGetDpiForWindow;
+  GetSystemMetricsForDpi: TGetSystemMetricsForDpi;
+  AdjustWindowRectExForDpi: TAdjustWindowRectExForDpi;
+  IsWindows11: Boolean;
+
+procedure LoadSystem;
+type
+  TRtlGetVersion = function(AInfo: POSVersionInfo): LongInt; stdcall;
+var
+  User: HMODULE;
+  GetVersion: TRtlGetVersion;
+  Info: TOSVersionInfo;
+begin
+  User := GetModuleHandle('user32.dll');
+  Pointer(GetDpiForWindow) := GetProcAddress(User, 'GetDpiForWindow');
+  Pointer(GetSystemMetricsForDpi) := GetProcAddress(User, 'GetSystemMetricsForDpi');
+  Pointer(AdjustWindowRectExForDpi) := GetProcAddress(User, 'AdjustWindowRectExForDpi');
+  // GetVersionEx responde pela compatibilidade declarada no manifesto, e não pelo Windows.
+  Pointer(GetVersion) := GetProcAddress(GetModuleHandle('ntdll.dll'), 'RtlGetVersion');
+  Info := Default(TOSVersionInfo);
+  Info.dwOSVersionInfoSize := SizeOf(Info);
+  if Assigned(GetVersion) then
+    GetVersion(@Info);
+  IsWindows11 := Info.dwBuildNumber >= 22000;
+end;
+
+function HasWindowDpi: Boolean;
+begin
+  Result := Assigned(GetDpiForWindow) and Assigned(GetSystemMetricsForDpi) and Assigned(AdjustWindowRectExForDpi);
+end;
+
+// Medida do Windows na escala do monitor em que a janela está, e não na do principal.
+function WindowMetric(AWnd: HWND; AIndex: Integer): Integer;
+begin
+  if HasWindowDpi then
+    Result := GetSystemMetricsForDpi(AIndex, GetDpiForWindow(AWnd))
+  else
+    Result := GetSystemMetrics(AIndex);
+end;
 
 { Sem composição, é o próprio Windows que desenha a barra e as bordas antigas, por cima da
   janela, a cada troca de ativação, título ou ícone. }
@@ -235,6 +323,12 @@ var
 begin
   Enabled := False;
   Result := (DwmGetWindowAttribute(AWnd, DWMWA_NCRENDERING_ENABLED, @Enabled, SizeOf(Enabled)) = S_OK) and Enabled;
+end;
+
+// Menu := nil destrói o menu sem avisar a janela: GetMenu ainda devolve o antigo.
+function HasMenu(AWnd: HWND): Boolean;
+begin
+  Result := IsMenu(GetMenu(AWnd));
 end;
 
 // Faz o Windows recalcular a área da janela.
@@ -257,9 +351,9 @@ begin
   AInner := AClient;
   Style := GetWindowLongPtr(AWnd, GWL_STYLE);
   if Style and WS_VSCROLL <> 0 then
-    Inc(AInner.Right, GetSystemMetrics(SM_CXVSCROLL));
+    Inc(AInner.Right, WindowMetric(AWnd, SM_CXVSCROLL));
   if Style and WS_HSCROLL <> 0 then
-    Inc(AInner.Bottom, GetSystemMetrics(SM_CYHSCROLL));
+    Inc(AInner.Bottom, WindowMetric(AWnd, SM_CYHSCROLL));
 end;
 
 { As barras de rolagem do form ficam com o Windows. O tema ignora a região pedida e pinta também
@@ -310,7 +404,7 @@ begin
   begin
     // A borda está fora da tela: vale a faixa onde a barra antiga apareceria.
     for I := 0 to 2 do
-      Points[I] := Types.Point(Wnd.Right * (I + 1) div 4, GetSystemMetrics(SM_CYSIZEFRAME) + 12);
+      Points[I] := Types.Point(Wnd.Right * (I + 1) div 4, WindowMetric(AWnd, SM_CYSIZEFRAME) + 12);
   end
   else
   begin
@@ -350,6 +444,98 @@ begin
     APanel.FrameOverdrawn;
 end;
 
+{ O Windows só respeita a barra de tarefas ao maximizar janela que se redimensiona. Nas demais, o
+  tamanho é corrigido aqui, com a borda para fora da tela, como nas outras. }
+procedure KeepTaskbar(AWnd: HWND; APos: PWindowPos);
+var
+  Style: PtrInt;
+  ExStyle: DWORD;
+  R, Border: Windows.TRect;
+  Info: TMonitorInfo;
+begin
+  Style := GetWindowLongPtr(AWnd, GWL_STYLE);
+  if not IsZoomed(AWnd) or (APos^.flags and SWP_NOSIZE <> 0)
+    or (Style and (WS_THICKFRAME or WS_MAXIMIZEBOX) = WS_THICKFRAME or WS_MAXIMIZEBOX) then
+    Exit;
+  R := Types.Bounds(APos^.x, APos^.y, APos^.cx, APos^.cy);
+  Info.cbSize := SizeOf(Info);
+  if not GetMonitorInfo(MonitorFromRect(@R, MONITOR_DEFAULTTONEAREST), @Info) then
+    Exit;
+  Border := Default(Windows.TRect);
+  ExStyle := DWORD(GetWindowLongPtr(AWnd, GWL_EXSTYLE));
+  if HasWindowDpi then
+    AdjustWindowRectExForDpi(@Border, DWORD(Style), False, ExStyle, GetDpiForWindow(AWnd))
+  else
+    AdjustWindowRectEx(@Border, DWORD(Style), False, ExStyle);
+  R := Info.rcWork;
+  Windows.InflateRect(R, Border.Right, Border.Right);
+  APos^.x := R.Left;
+  APos^.y := R.Top;
+  APos^.cx := R.Right - R.Left;
+  APos^.cy := R.Bottom - R.Top;
+end;
+
+{ A LCL conta o tamanho do form como se a moldura original existisse, e pinta num bitmap desse
+  tamanho. No espaço ganho da barra, os controles sem janela própria, como TLabel, sumiriam. }
+function NeedsFullPaint(AWnd: HWND; AForm: TCustomForm): Boolean;
+var
+  Client: Windows.TRect;
+begin
+  Result := Assigned(AForm) and AForm.DoubleBuffered and Windows.GetClientRect(AWnd, Client)
+    and ((Client.Bottom > AForm.Height) or (Client.Right > AForm.Width));
+end;
+
+// Pinta o form num bitmap do tamanho real da janela. Com um DC pronto, a LCL usa o que recebe.
+procedure PaintFullClient(APanel: THyePanelTitle; AWnd: HWND);
+var
+  PS: TPaintStruct;
+  Client: Windows.TRect;
+  DC, Buffer: HDC;
+  Bitmap, Old: HBITMAP;
+begin
+  APanel.FSkipErase := True;   // o fundo vai no bitmap; apagar a tela antes faria piscar
+  DC := BeginPaint(AWnd, @PS);
+  APanel.FSkipErase := False;
+  if DC = 0 then
+    Exit;
+  Windows.GetClientRect(AWnd, Client);
+  Buffer := CreateCompatibleDC(DC);
+  Bitmap := CreateCompatibleBitmap(DC, Client.Right, Client.Bottom);
+  Old := SelectObject(Buffer, Bitmap);
+  try
+    Windows.IntersectClipRect(Buffer, PS.rcPaint.Left, PS.rcPaint.Top, PS.rcPaint.Right, PS.rcPaint.Bottom);
+    DefSubclassProc(AWnd, WM_PAINT, WPARAM(Buffer), 0);
+    BitBlt(DC, PS.rcPaint.Left, PS.rcPaint.Top, PS.rcPaint.Right - PS.rcPaint.Left,
+      PS.rcPaint.Bottom - PS.rcPaint.Top, Buffer, PS.rcPaint.Left, PS.rcPaint.Top, SRCCOPY);
+  finally
+    SelectObject(Buffer, Old);
+    DeleteObject(Bitmap);
+    DeleteDC(Buffer);
+    EndPaint(AWnd, @PS);
+  end;
+end;
+
+function ScreenPoint(ALParam: LPARAM): TPoint;
+begin
+  Result := Types.Point(SmallInt(LOWORD(ALParam)), SmallInt(HIWORD(ALParam)));
+end;
+
+// A janela do painel.
+function PanelProc(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM;
+  AId, AData: PtrUInt): LRESULT; stdcall;
+var
+  Panel: THyePanelTitle;
+begin
+  Panel := THyePanelTitle(AData);
+  // Sobre o maximizar, quem responde é o form: veja WM_NCHITTEST em NoCaptionProc.
+  if (AMsg = WM_NCHITTEST) and Panel.SnapsAt(ScreenPoint(ALParam)) then
+    Result := HTTRANSPARENT
+  else if (AMsg = WM_GETOBJECT) and (DWORD(ALParam) = OBJID_CLIENT) then
+    Result := LresultFromObject(IAccessible, AWParam, Panel.AccessObject)
+  else
+    Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+end;
+
 { Devolve à área da janela o espaço da barra original, sem mexer nas bordas laterais e de
   baixo. Maximizada, o Windows põe a borda para fora da tela: em cima, o desconto é igual ao
   do lado. Sem composição, a borda também afina e é pintada por PaintFrame. }
@@ -363,15 +549,85 @@ var
   Brush: HBRUSH;
   Style: PtrInt;
   Extra: Integer;
+  Track: TTrackMouseEvent;
 begin
   Panel := THyePanelTitle(AData);
+  if AMsg = WM_WINDOWPOSCHANGING then
+  begin
+    KeepTaskbar(AWnd, PWindowPos(ALParam));
+    Exit(DefSubclassProc(AWnd, AMsg, AWParam, ALParam));
+  end;
+  // O TMainMenu é desenhado pelo Windows junto da barra original: com ele, ela fica.
+  if HasMenu(AWnd) then
+    Exit(DefSubclassProc(AWnd, AMsg, AWParam, ALParam));
   case AMsg of
+    { No Windows 11, é por HTMAXBUTTON que ele mostra os layouts de encaixe sobre o maximizar. Em
+      troca, o mouse ali passa a vir pelas mensagens da moldura. }
+    WM_NCHITTEST:
+      if Panel.SnapsAt(ScreenPoint(ALParam)) then
+        Result := HTMAXBUTTON
+      else
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+
+    WM_NCMOUSEMOVE:
+      if AWParam = HTMAXBUTTON then
+      begin
+        Panel.SetHot(tbMaximize);
+        Track := Default(TTrackMouseEvent);
+        Track.cbSize := SizeOf(Track);
+        Track.dwFlags := TME_LEAVE or TME_NONCLIENT;
+        Track.hwndTrack := AWnd;
+        TrackMouseEvent(@Track);
+        Result := 0;
+      end
+      else
+      begin
+        Panel.LeaveSnap;
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+      end;
+
+    WM_NCMOUSELEAVE:
+      begin
+        Panel.LeaveSnap;
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+      end;
+
+    // O Windows desenharia e apertaria o botão da barra antiga.
+    WM_NCLBUTTONDOWN, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONUP:
+      if AWParam <> HTMAXBUTTON then
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam)
+      else
+      begin
+        Result := 0;
+        Panel.SnapClick(AMsg <> WM_NCLBUTTONUP);
+      end;
+
+    WM_SETCURSOR:
+      if LOWORD(ALParam) = HTMAXBUTTON then
+      begin
+        Windows.SetCursor(Screen.Cursors[crHandPoint]);
+        Result := 1;
+      end
+      else
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+
+    WM_PAINT:
+      if (AWParam = 0) and NeedsFullPaint(AWnd, GetParentForm(Panel, False)) then
+      begin
+        PaintFullClient(Panel, AWnd);
+        Result := 0;
+      end
+      else
+        Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
+
     WM_ERASEBKGND:
       begin
+        if Panel.FSkipErase then
+          Exit(1);
         Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
         { A LCL conta o tamanho do form como se a moldura original existisse, e só apaga até
           ali. O que falta para o fim da janela é pintado aqui. }
-        Form := GetParentForm(Panel);
+        Form := GetParentForm(Panel, False);
         if Assigned(Form) and Windows.GetClientRect(AWnd, Client)
           and ((Client.Bottom > Form.Height) or (Client.Right > Form.Width)) then
         begin
@@ -476,6 +732,90 @@ begin
   Result := RGBToColor(Mix(Red(AFrom), Red(ATo)), Mix(Green(AFrom), Green(ATo)), Mix(Blue(AFrom), Blue(ATo)));
 end;
 
+{ ---------------------------------------------------------------- Leitor de tela }
+
+type
+
+  { TTitleInfo }
+
+  TTitleInfo = class(THyeTitleInfo)
+  private
+    FPanel: THyePanelTitle;
+    function ButtonBy(AIndex: Integer): THyeTitleButton;
+  public
+    function Handle: HWND; override;
+    function Title: string; override;
+    function ButtonCount: Integer; override;
+    function ButtonName(AIndex: Integer): string; override;
+    function ButtonBounds(AIndex: Integer): TRect; override;
+    function ButtonEnabled(AIndex: Integer): Boolean; override;
+    function FocusedButton: Integer; override;
+    function Focusable: Boolean; override;
+    procedure Press(AIndex: Integer); override;
+  end;
+
+function TTitleInfo.ButtonBy(AIndex: Integer): THyeTitleButton;
+begin
+  for Result := tbClose to tbMinimize do
+    if FPanel.ButtonNumber(Result) = AIndex then
+      Exit;
+  Result := tbNone;
+end;
+
+function TTitleInfo.Handle: HWND;
+begin
+  Result := FPanel.Handle;
+end;
+
+function TTitleInfo.Title: string;
+begin
+  Result := FPanel.Title;
+  if (Result <> '') and (FPanel.SubTitle <> '') then
+    Result := Result + ', ';
+  Result := Result + FPanel.SubTitle;
+end;
+
+function TTitleInfo.ButtonCount: Integer;
+var
+  B: THyeTitleButton;
+begin
+  Result := 0;
+  for B := tbClose to tbMinimize do
+    if FPanel.IsButtonVisible(B) then
+      Inc(Result);
+end;
+
+function TTitleInfo.ButtonName(AIndex: Integer): string;
+begin
+  Result := FPanel.ButtonCaption(ButtonBy(AIndex));
+end;
+
+function TTitleInfo.ButtonBounds(AIndex: Integer): TRect;
+begin
+  Result := FPanel.ClientToScreen(FPanel.ButtonRect(ButtonBy(AIndex)));
+end;
+
+function TTitleInfo.ButtonEnabled(AIndex: Integer): Boolean;
+begin
+  Result := FPanel.IsButtonEnabled(ButtonBy(AIndex));
+end;
+
+function TTitleInfo.FocusedButton: Integer;
+begin
+  Result := FPanel.ButtonNumber(FPanel.FKeyButton);
+end;
+
+function TTitleInfo.Focusable: Boolean;
+begin
+  Result := FPanel.TabStop;
+end;
+
+// Depois: quem pediu espera a resposta, e fechar pode abrir uma pergunta.
+procedure TTitleInfo.Press(AIndex: Integer);
+begin
+  Application.QueueAsyncCall(@FPanel.QueuedPress, Ord(ButtonBy(AIndex)));
+end;
+
 { THyePanelTitle }
 
 constructor THyePanelTitle.Create(AOwner: TComponent);
@@ -510,6 +850,9 @@ end;
 
 destructor THyePanelTitle.Destroy;
 begin
+  Application.RemoveAsyncCalls(Self);
+  if Assigned(FAccess) then
+    FAccess.Disconnect;
   FreeAndNil(FTitleFont);
   FreeAndNil(FSubTitleFont);
   FreeAndNil(FVersionFont);
@@ -536,8 +879,8 @@ begin
   inherited SetName(AValue);
   if Dropped and (FTitle = '') and (FSubTitle = '') and (FVersion = '') then
   begin
-    Title := 'Título';
-    SubTitle := 'Subtítulo';
+    Title := rsTitulo;
+    SubTitle := rsSubtitulo;
     Version := '1.0.0';
   end;
 end;
@@ -554,22 +897,26 @@ end;
 procedure THyePanelTitle.CreateWnd;
 begin
   inherited CreateWnd;
+  if not (csDesigning in ComponentState) then
+    SetWindowSubclass(Handle, @PanelProc, 2, PtrUInt(Self));
   HookCaption;
 end;
 
 procedure THyePanelTitle.DestroyWnd;
 begin
   UnhookCaption;
+  RemoveWindowSubclass(Handle, @PanelProc, 2);
   inherited DestroyWnd;
 end;
 
+// Só um painel cuida da janela. Se há outro no form, este espera por UnhookCaption.
 procedure THyePanelTitle.HookCaption;
 var
   F: TForm;
 begin
   F := OwnerForm;
   if not FHideCaption or (F = nil) or not F.HandleAllocated or (F.Parent <> nil)
-    or (F.BorderStyle = bsNone) then
+    or (F.BorderStyle = bsNone) or GetWindowSubclass(F.Handle, @NoCaptionProc, 1, nil) then
     Exit;
   if SetWindowSubclass(F.Handle, @NoCaptionProc, 1, PtrUInt(Self)) then
   begin
@@ -581,7 +928,7 @@ end;
 // A borda é por conta do componente, e não do Windows.
 function THyePanelTitle.DrawsFrame: Boolean;
 begin
-  Result := FFrameOverdrawn or not IsComposed(FHookedForm);
+  Result := not HasMenu(FHookedForm) and (FFrameOverdrawn or not IsComposed(FHookedForm));
 end;
 
 procedure THyePanelTitle.FrameOverdrawn;
@@ -609,14 +956,45 @@ begin
 end;
 
 procedure THyePanelTitle.UnhookCaption;
+var
+  Wnd: HWND;
+  F: TWinControl;
+
+  // Passa a janela a outro painel do form, se houver.
+  function HandOver(AParent: TWinControl): Boolean;
+  var
+    I: Integer;
+    C: TControl;
+  begin
+    for I := 0 to AParent.ControlCount - 1 do
+    begin
+      C := AParent.Controls[I];
+      if (C = Self) or not (C is TWinControl) or not TWinControl(C).HandleAllocated then
+        Continue;
+      if C is THyePanelTitle then
+      begin
+        THyePanelTitle(C).HookCaption;
+        if THyePanelTitle(C).FHookedForm <> 0 then
+          Exit(True);
+      end;
+      if HandOver(TWinControl(C)) then
+        Exit(True);
+    end;
+    Result := False;
+  end;
+
 begin
   if FHookedForm = 0 then
     Exit;
-  RemoveWindowSubclass(FHookedForm, @NoCaptionProc, 1);
-  if IsWindow(FHookedForm) and not (csDestroying in ComponentState) then
-    RefreshFrame(FHookedForm);
+  Wnd := FHookedForm;
   FHookedForm := 0;
   FFrameOverdrawn := False;
+  RemoveWindowSubclass(Wnd, @NoCaptionProc, 1);
+  F := FindControl(Wnd);
+  if (F = nil) or (csDestroying in F.ComponentState) then
+    Exit;
+  if not HandOver(F) then
+    RefreshFrame(Wnd);
 end;
 
 { Bordas da janela sem composição: na cor da barra ao lado dela, na cor do form no resto, com
@@ -672,22 +1050,27 @@ begin
       UnhookCaption;
 end;
 
-{ A borda de cima fica coberta pela barra: ela mesma redimensiona ali. Devolve o lado a
-  puxar (WMSZ_*), ou 0. }
+{ A borda de cima da janela fica coberta pela barra: ela mesma redimensiona ali. Devolve o lado
+  a puxar (WMSZ_*), ou 0. }
 function THyePanelTitle.TopEdgeAt(X, Y: Integer): Integer;
 var
   F: TForm;
+  P: TPoint;
   Edge: Integer;
 begin
   Result := 0;
   F := OwnerForm;
-  Edge := Scale96ToFont(TOP_EDGE);
-  if (FHookedForm = 0) or FMaximized or (F = nil) or (Y < 0) or (Y >= Edge)
+  if (FHookedForm = 0) or FMaximized or (F = nil) or HasMenu(FHookedForm)
     or not (F.BorderStyle in [bsSizeable, bsSizeToolWin]) then
     Exit;
-  if X < 2 * Edge then
+  Edge := Scale96ToFont(TOP_EDGE);
+  // No form, e não na barra, que pode estar em outro lugar dele.
+  P := F.ScreenToClient(ClientToScreen(Types.Point(X, Y)));
+  if (P.Y < 0) or (P.Y >= Edge) then
+    Exit;
+  if P.X < 2 * Edge then
     Result := WMSZ_TOPLEFT
-  else if X >= ClientWidth - 2 * Edge then
+  else if P.X >= F.ClientWidth - 2 * Edge then
     Result := WMSZ_TOPRIGHT
   else
     Result := WMSZ_TOP;
@@ -716,12 +1099,27 @@ begin
   Result := FUseGlyphs or not Assigned(FControlImages);
 end;
 
+{ No form com borda, os botões são os que a barra original teria: BorderIcons, e só o fechar em
+  diálogo e janela de ferramenta. Em bsNone e em form embutido não há barra original, e
+  BorderIcons não vale. }
 function THyePanelTitle.IsButtonVisible(AButton: THyeTitleButton): Boolean;
+var
+  F: TForm;
+  Icons: TBorderIcons;
 begin
+  Icons := [biSystemMenu, biMinimize, biMaximize];
+  F := OwnerForm;
+  if Assigned(F) and not IsEmbedded and (F.BorderStyle <> bsNone) then
+  begin
+    Icons := F.BorderIcons;
+    if not (F.BorderStyle in [bsSingle, bsSizeable]) then
+      Icons := Icons - [biMinimize, biMaximize];
+  end;
   case AButton of
-    tbClose: Result := FShowCloseButton;
-    tbMaximize: Result := FShowMaximizeButton;
-    tbMinimize: Result := FShowMinimizeButton;
+    tbClose: Result := FShowCloseButton and (biSystemMenu in Icons);
+    tbMaximize: Result := FShowMaximizeButton and (biMaximize in Icons) and not IsEmbedded;
+    tbMinimize: Result := FShowMinimizeButton and (biMinimize in Icons)
+      and (Assigned(FOnMinimize) or not IsEmbedded);
   else
     Result := False;
   end;
@@ -795,6 +1193,180 @@ begin
   Result := tbNone;
 end;
 
+function THyePanelTitle.ButtonCaption(AButton: THyeTitleButton): string;
+begin
+  case AButton of
+    tbClose: Result := rsFechar;
+    tbMinimize: Result := rsMinimizar;
+    tbMaximize:
+      if FMaximized then
+        Result := rsRestaurar
+      else
+        Result := rsMaximizar;
+  else
+    Result := '';
+  end;
+end;
+
+// O form pode ser destruído aqui: nada deve vir depois.
+procedure THyePanelTitle.PressButton(AButton: THyeTitleButton);
+begin
+  if not IsButtonVisible(AButton) or not IsButtonEnabled(AButton) then
+    Exit;
+  SetHot(tbNone);
+  case AButton of
+    tbClose: CloseForm;
+    tbMaximize: ToggleMaximize;
+    tbMinimize: MinimizeForm;
+  end;
+end;
+
+procedure THyePanelTitle.QueuedPress(Data: PtrInt);
+begin
+  PressButton(THyeTitleButton(Data));
+end;
+
+{ ---------------------------------------------------------------- Teclado e leitor de tela }
+
+// Posição do botão entre os visíveis, da esquerda para a direita; 0 se ele não aparece.
+function THyePanelTitle.ButtonNumber(AButton: THyeTitleButton): Integer;
+var
+  B: THyeTitleButton;
+begin
+  Result := 0;
+  if IsButtonVisible(AButton) then
+    for B := AButton to tbMinimize do
+      if IsButtonVisible(B) then
+        Inc(Result);
+end;
+
+{ O próximo que se pode apertar, sem dar a volta; sem outro, o que já tem o foco. No tipo, a ordem
+  é da direita para a esquerda. }
+function THyePanelTitle.NextButton(AFrom, AStep: Integer): THyeTitleButton;
+begin
+  Inc(AFrom, AStep);
+  while (AFrom >= Ord(tbClose)) and (AFrom <= Ord(tbMinimize)) do
+  begin
+    Result := THyeTitleButton(AFrom);
+    if IsButtonVisible(Result) and IsButtonEnabled(Result) then
+      Exit;
+    Inc(AFrom, AStep);
+  end;
+  Result := FKeyButton;
+end;
+
+procedure THyePanelTitle.SetKeyButton(AButton: THyeTitleButton);
+begin
+  if FKeyButton = AButton then
+    Exit;
+  FKeyButton := AButton;
+  Invalidate;
+  if (AButton <> tbNone) and HandleAllocated then
+    NotifyWinEvent(EVENT_OBJECT_FOCUS, Handle, LongInt(OBJID_CLIENT), ButtonNumber(AButton));
+end;
+
+procedure THyePanelTitle.DoEnter;
+begin
+  inherited DoEnter;
+  // Só o foco da própria barra: o de um controle posto dentro dela também passa por aqui.
+  if Focused and TabStop then
+    SetKeyButton(NextButton(Ord(tbMinimize) + 1, -1));
+end;
+
+procedure THyePanelTitle.DoExit;
+begin
+  SetKeyButton(tbNone);
+  inherited DoExit;
+end;
+
+procedure THyePanelTitle.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  inherited KeyDown(Key, Shift);
+  if (FKeyButton = tbNone) or (Shift <> []) then
+    Exit;
+  case Key of
+    VK_LEFT:
+      begin
+        Key := 0;
+        SetKeyButton(NextButton(Ord(FKeyButton), 1));
+      end;
+    VK_RIGHT:
+      begin
+        Key := 0;
+        SetKeyButton(NextButton(Ord(FKeyButton), -1));
+      end;
+    VK_RETURN, VK_SPACE:
+      begin
+        Key := 0;
+        PressButton(FKeyButton);
+      end;
+  end;
+end;
+
+function THyePanelTitle.AccessObject: IUnknown;
+var
+  Info: TTitleInfo;
+begin
+  if FAccess = nil then
+  begin
+    Info := TTitleInfo.Create;
+    Info.FPanel := Self;
+    FAccess := THyeTitleAccess.Create(Info);
+    FAccessRef := FAccess;
+  end;
+  Result := FAccessRef;
+end;
+
+// Só importa a quem já pediu o objeto. tbNone: a própria barra.
+procedure THyePanelTitle.NotifyName(AButton: THyeTitleButton);
+begin
+  if Assigned(FAccess) and HandleAllocated then
+    NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, Handle, LongInt(OBJID_CLIENT), ButtonNumber(AButton));
+end;
+
+{ ---------------------------------------------------------------- Layouts de encaixe }
+
+{ O ponto da tela está sobre um maximizar que oferece os layouts. Só com o painel direto no form:
+  dentro de outro controle, o clique pararia nele. }
+function THyePanelTitle.SnapsAt(const AScreen: TPoint): Boolean;
+var
+  P: TPoint;
+  F: TForm;
+begin
+  Result := False;
+  if not IsWindows11 or (FHookedForm = 0) or not HandleAllocated or HasMenu(FHookedForm) then
+    Exit;
+  F := OwnerForm;
+  if (F = nil) or (Parent <> F) or (F.BorderStyle <> bsSizeable) or not Showing then
+    Exit;
+  P := ScreenToClient(AScreen);
+  Result := (ButtonAt(P.X, P.Y) = tbMaximize) and FEnableMaximizeButton and (TopEdgeAt(P.X, P.Y) = 0);
+end;
+
+procedure THyePanelTitle.LeaveSnap;
+begin
+  if FHot = tbMaximize then
+    SetHot(tbNone);
+  if FDown = tbMaximize then
+    FDown := tbNone;
+end;
+
+procedure THyePanelTitle.SnapClick(APressed: Boolean);
+var
+  Clicked: Boolean;
+begin
+  Clicked := not APressed and (FDown = tbMaximize);
+  if APressed then
+    FDown := tbMaximize
+  else
+    FDown := tbNone;
+  Invalidate;
+  if Clicked then
+    PressButton(tbMaximize);
+end;
+
+{ ---------------------------------------------------------------- Pintura dos botões }
+
 function THyePanelTitle.ButtonsLeft: Integer;
 var
   B: THyeTitleButton;
@@ -831,12 +1403,24 @@ var
   M, SubTop, W, LineTop: Integer;
   B: THyeTitleButton;
 begin
+  // Abrir já maximizada não conta como maximizar.
+  if not FOpened then
+  begin
+    FOpened := True;
+    FReported := FMaximized;
+  end;
+
   Canvas.Brush.Style := bsSolid;
   Canvas.Brush.Color := GetColorResolvingParent;
   Canvas.FillRect(ClientRect);
 
   M := Scale96ToFont(MARGIN);
   SubTop := Scale96ToFont(SUBTITLE_TOP);
+  if FTitle <> '' then
+  begin
+    Canvas.Font.Assign(FTitleFont);
+    SubTop := Max(SubTop, M + Canvas.TextHeight('Tg'));
+  end;
 
   Canvas.Font.Assign(FVersionFont);
   W := Canvas.TextWidth(FVersion);
@@ -925,6 +1509,15 @@ begin
     if (Index >= 0) and (Index < FControlImages.Count) then
       FControlImages.StretchDraw(Canvas, Index, R, IsButtonEnabled(AButton));
   end;
+
+  if AButton = FKeyButton then
+  begin
+    if DrawsGlyphs then
+      Types.InflateRect(R, -Scale96ToFont(3), -Scale96ToFont(3));
+    Canvas.Brush.Style := bsSolid;
+    Canvas.Brush.Color := Ink;
+    Canvas.FrameRect(R);
+  end;
 end;
 
 procedure THyePanelTitle.PaintGlyph(AButton: THyeTitleButton; const ARect: TRect; AColor: TColor);
@@ -967,17 +1560,9 @@ var
 begin
   inherited;
   B := ButtonAt(Message.HintInfo^.CursorPos.X, Message.HintInfo^.CursorPos.Y);
-  case B of
-    tbClose: Message.HintInfo^.HintStr := 'Fechar';
-    tbMinimize: Message.HintInfo^.HintStr := 'Minimizar';
-    tbMaximize:
-      if FMaximized then
-        Message.HintInfo^.HintStr := 'Restaurar'
-      else
-        Message.HintInfo^.HintStr := 'Maximizar';
-  else
+  if B = tbNone then
     Exit;
-  end;
+  Message.HintInfo^.HintStr := ButtonCaption(B);
   Message.HintInfo^.CursorRect := ButtonRect(B);
 end;
 
@@ -1006,7 +1591,7 @@ begin
     SetHot(FDown);
     Invalidate;
   end
-  else if (ssDouble in Shift) and FShowMaximizeButton and FEnableMaximizeButton then
+  else if (ssDouble in Shift) and IsButtonVisible(tbMaximize) and FEnableMaximizeButton then
     ToggleMaximize;
 end;
 
@@ -1027,8 +1612,8 @@ begin
 
   if FDragArmed then
   begin
-    if (Abs(X - FDragStart.X) >= GetSystemMetrics(SM_CXDRAG))
-      or (Abs(Y - FDragStart.Y) >= GetSystemMetrics(SM_CYDRAG)) then
+    if (Abs(X - FDragStart.X) >= WindowMetric(Handle, SM_CXDRAG))
+      or (Abs(Y - FDragStart.Y) >= WindowMetric(Handle, SM_CYDRAG)) then
     begin
       FDragArmed := False;
       DragForm;
@@ -1063,15 +1648,8 @@ begin
     Exit;
 
   Invalidate;
-  if (ButtonAt(X, Y) <> Clicked) or not IsButtonEnabled(Clicked) then
-    Exit;
-  SetHot(tbNone);
-  // Por último: a janela pode ser destruída aqui.
-  case Clicked of
-    tbClose: CloseForm;
-    tbMaximize: ToggleMaximize;
-    tbMinimize: MinimizeForm;
-  end;
+  if ButtonAt(X, Y) = Clicked then
+    PressButton(Clicked);
 end;
 
 procedure THyePanelTitle.MouseLeave;
@@ -1082,6 +1660,7 @@ end;
 
 { ---------------------------------------------------------------- Janela }
 
+// O form em que o painel está, mesmo que ele esteja dentro de outro. No designer, nil.
 function THyePanelTitle.OwnerForm: TForm;
 var
   F: TCustomForm;
@@ -1089,9 +1668,19 @@ begin
   Result := nil;
   if csDesigning in ComponentState then
     Exit;
-  F := GetParentForm(Self);
+  F := GetParentForm(Self, False);
   if F is TForm then
     Result := TForm(F);
+end;
+
+{ Form aberto dentro de outro (numa aba, por exemplo): não é uma janela que se arraste, minimize
+  ou maximize. Só o fechar vale. }
+function THyePanelTitle.IsEmbedded: Boolean;
+var
+  F: TForm;
+begin
+  F := OwnerForm;
+  Result := Assigned(F) and Assigned(F.Parent);
 end;
 
 { O arrasto fica com o Windows, que já cuida de vários monitores e do Esc para desistir.
@@ -1103,12 +1692,12 @@ var
   OldWidth: Integer;
 begin
   F := OwnerForm;
-  if F = nil then
+  if (F = nil) or IsEmbedded then
     Exit;
 
   if FMaximized then
   begin
-    if not (FShowMaximizeButton and FEnableMaximizeButton) then
+    if not (IsButtonVisible(tbMaximize) and FEnableMaximizeButton) then
       Exit;
     P := Mouse.CursorPos;
     OldWidth := Max(1, F.Width);
@@ -1134,7 +1723,13 @@ begin
     Exit;
   end;
   F := OwnerForm;
-  if Assigned(F) then
+  if (F = nil) or IsEmbedded then
+    Exit;
+  // Só o modal minimizado deixaria à vista o form principal, bloqueado. Por este comando, a LCL
+  // minimiza a aplicação inteira.
+  if fsModal in F.FormState then
+    SendMessage(F.Handle, WM_SYSCOMMAND, SC_MINIMIZE, 0)
+  else
     F.WindowState := wsMinimized;
 end;
 
@@ -1143,7 +1738,7 @@ var
   F: TForm;
 begin
   F := OwnerForm;
-  if F = nil then
+  if (F = nil) or IsEmbedded then
     Exit;
   if FMaximized then
   begin
@@ -1153,6 +1748,7 @@ begin
 
   FNormalBounds := F.BoundsRect;
   FMaximized := True;
+  FReported := True;
   // Sem borda, wsMaximized cobriria a barra de tarefas.
   if F.BorderStyle = bsNone then
     F.BoundsRect := F.Monitor.WorkareaRect
@@ -1168,6 +1764,7 @@ var
   Area, R: TRect;
 begin
   FMaximized := False;
+  FReported := False;
   AForm.WindowState := wsNormal;
   if AForm.BorderStyle = bsNone then
   begin
@@ -1204,6 +1801,7 @@ end;
 procedure THyePanelTitle.UpdateMaximizeState(IsMaximized: Boolean);
 begin
   FMaximized := IsMaximized;
+  FReported := IsMaximized;
   Invalidate;
 end;
 
@@ -1216,9 +1814,29 @@ begin
   F := OwnerForm;
   // Pergunta à janela, porque WindowState só muda depois deste evento.
   if Assigned(F) and F.HandleAllocated and (F.BorderStyle <> bsNone) and not IsIconic(F.Handle) then
+  begin
     FMaximized := IsZoomed(F.Handle);
+    // Mais tarde: no meio do redimensionamento, o evento encontraria o form pela metade.
+    if FOpened and (FMaximized <> FReported) then
+      Application.QueueAsyncCall(@ReportState, 0);
+  end;
   Invalidate;
   PaintFrame;
+end;
+
+// Avisa a mudança feita pelo Windows (Win + seta, arrastar para o topo da tela).
+procedure THyePanelTitle.ReportState(Data: PtrInt);
+begin
+  if FMaximized = FReported then
+    Exit;
+  FReported := FMaximized;
+  if FMaximized then
+  begin
+    if Assigned(FOnMaximize) then
+      FOnMaximize(Self);
+  end
+  else if Assigned(FOnRestore) then
+    FOnRestore(Self);
 end;
 
 { ---------------------------------------------------------------- Propriedades }
@@ -1248,12 +1866,14 @@ procedure THyePanelTitle.SetTitle(const AValue: string);
 begin
   FTitle := AValue;
   Invalidate;
+  NotifyName(tbNone);
 end;
 
 procedure THyePanelTitle.SetSubTitle(const AValue: string);
 begin
   FSubTitle := AValue;
   Invalidate;
+  NotifyName(tbNone);
 end;
 
 procedure THyePanelTitle.SetVersion(const AValue: string);
@@ -1355,4 +1975,6 @@ begin
   FVersionFont.Assign(AValue);
 end;
 
+initialization
+  LoadSystem;
 end.

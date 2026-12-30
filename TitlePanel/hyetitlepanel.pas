@@ -8,7 +8,7 @@ unit hyetitlepanel;
 interface
 
 uses
-  HyePanelTitle, LazarusPackageIntf;
+  HyePanelTitle, HyeTitleAccess, LazarusPackageIntf;
 
 implementation
 
