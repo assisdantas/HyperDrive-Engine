@@ -19,7 +19,7 @@ O `TPageControl` continua cuidando das páginas. `ActivePage`, `TabVisible`, `On
 
 ## O que saber
 
-- **Teclado:** a barra entra na ordem do Tab. Setas, Home e End trocam de página.
+- **Teclado:** a barra entra na ordem do Tab. Setas, Home e End trocam de página. A aba só ganha contorno quando se usa o teclado, não com o mouse.
 - **Muitas abas:** se não cabem, todas encolhem e o texto termina em reticências. Não há setas de rolagem.
 - **Fundo das páginas:** fica igual ao da barra. A página com `Color` escolhido por você não muda.
 - **Página muito baixa**, como ao minimizar: ela para de encolher um pouco abaixo dos controles `alTop` dela, e o resto fica escondido. Sem isso, a LCL poderia parar com "loop detected".

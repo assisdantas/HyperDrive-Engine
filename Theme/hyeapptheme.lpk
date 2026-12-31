@@ -14,7 +14,7 @@
     </CompilerOptions>
     <Description Value="THyeTheme: cores da aplicação num lugar só, com troca de tema nas telas abertas. Só Windows."/>
     <License Value="LGPL com exceção de ligação, a mesma da LCL. Veja o arquivo LICENSE."/>
-    <Version Major="2" Minor="2"/>
+    <Version Major="2" Minor="2" Release="1"/>
     <Files>
       <Item>
         <Filename Value="hyetheme.pas"/>

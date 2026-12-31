@@ -45,9 +45,11 @@ type
     FHot: Integer;          // a página sob o mouse; -1: nenhuma
     FShown: string;         // o que está desenhado, para saber se mudou
     FHooked: HWND;          // a janela do TPageControl com o subclass
+    FShowFocus: Boolean;    // o foco veio do teclado: só assim ele tem contorno
     FPageBack: TColor;      // o fundo que a barra pôs nas páginas; clDefault: nenhum
     procedure SetPageControl(AValue: TPageControl);
     procedure SetHot(AValue: Integer);
+    procedure SetShowFocus(AValue: Boolean);
     procedure HideTabs(AHide: Boolean);
     procedure LimitPages(ALimit: Boolean);
     procedure HookPages;
@@ -557,13 +559,21 @@ begin
       Canvas.Brush.Color := Highlight;
       Canvas.FillRect(R);
     end;
-    if Focused then
+    if Focused and FShowFocus then
     begin
-      Canvas.Brush.Style := bsSolid;
-      Canvas.Brush.Color := Back;
-      Canvas.DrawFocusRect(Rect(X - Widths[I] + Padding div 4, Thickness, X - Padding div 4, ClientHeight - 2 * Thickness));
+      Canvas.Brush.Style := bsClear;
+      Canvas.Pen.Color := Highlight;
+      Canvas.Rectangle(Rect(X - Widths[I] + Padding div 4, Thickness, X - Padding div 4, ClientHeight - 2 * Thickness));
     end;
   end;
+end;
+
+procedure THyeTabBar.SetShowFocus(AValue: Boolean);
+begin
+  if FShowFocus = AValue then
+    Exit;
+  FShowFocus := AValue;
+  Invalidate;
 end;
 
 procedure THyeTabBar.SetHot(AValue: Integer);
@@ -581,6 +591,7 @@ end;
 procedure THyeTabBar.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   inherited MouseDown(Button, Shift, X, Y);
+  SetShowFocus(False);
   if Button = mbLeft then
     SelectPage(PageAt(X, Y));
 end;
@@ -622,6 +633,7 @@ begin
     Exit;
   end;
   Key := 0;
+  SetShowFocus(True);
   while (I >= 0) and (I < FPageControl.PageCount) and not FPageControl.Pages[I].TabVisible do
     Inc(I, Step);
   if (I >= 0) and (I < FPageControl.PageCount) then
@@ -631,6 +643,7 @@ end;
 procedure THyeTabBar.DoEnter;
 begin
   inherited DoEnter;
+  FShowFocus := GetKeyState(VK_TAB) < 0;
   Invalidate;
 end;
 

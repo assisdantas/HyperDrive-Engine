@@ -7,7 +7,7 @@ unit TestThemeLooks;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, Forms, Controls, Graphics, StdCtrls, ComCtrls, ExtCtrls, Grids, DBGrids, DB, BufDataset, LCLType,
+  Classes, SysUtils, Windows, Types, Math, Forms, Controls, Graphics, StdCtrls, ComCtrls, ExtCtrls, Grids, DBGrids, DB, BufDataset, LCLType,
   testregistry, HyeTestCase, HyeTheme, HyeSectionPanel, HyeTabBar;
 
 type
@@ -39,6 +39,7 @@ type
     procedure NewTabs;
     procedure ClickTab(AIndex: Integer);
     procedure Press(AKey: Word);
+    function FocusShown: Boolean;
     function PixelAt(AControl: TWinControl; X, Y: Integer): TColor;
     function HasColor(AControl: TWinControl; AColor: TColor): Boolean;
     function NewGrid: TStringGrid;
@@ -67,6 +68,7 @@ type
     procedure TabsByCode;
     procedure TabsHiddenPageSkipped;
     procedure TabsKeyboard;
+    procedure TabsFocusOnlyByKeyboard;
     procedure TabsShrink;
     procedure TabsBarFreedInOnChange;
     procedure TabsPagesFreedFirst;
@@ -188,6 +190,15 @@ end;
 procedure TTestThemeLooks.Press(AKey: Word);
 begin
   TOpenBar(FBar).KeyDown(AKey, []);
+end;
+
+// Se há um contorno em volta da aba escolhida: olha a coluna da borda esquerda, no meio da altura.
+function TTestThemeLooks.FocusShown: Boolean;
+begin
+  Pump(2);
+  Result := PixelAt(FBar, FBar.TabRect(FPages.ActivePageIndex).Left + 4, FBar.Height div 2) <> PixelAt(FBar, FBar.Width - 3, 10);
+  if not Result then
+    Result := PixelAt(FBar, FBar.TabRect(FPages.ActivePageIndex).Left + 4, FBar.Height div 2 + 1) <> PixelAt(FBar, FBar.Width - 3, 10);
 end;
 
 function TTestThemeLooks.PixelAt(AControl: TWinControl; X, Y: Integer): TColor;
@@ -548,6 +559,42 @@ begin
   AssertEquals(1, FPages.ActivePageIndex);
   AssertEquals(3, FChanges);
   AssertTrue('entra no Tab', FBar.TabStop);
+end;
+
+procedure TTestThemeLooks.TabsFocusOnlyByKeyboard;
+var
+  Edit: TEdit;
+  Keys, NoKeys: TKeyboardState;
+begin
+  Edit := TEdit.Create(FForm);
+  Edit.Align := alBottom;
+  Edit.Parent := FForm;
+  NewTabs;
+  FBar.SetFocus;
+  AssertTrue('a barra tem o foco', FBar.Focused);
+  AssertFalse('ao abrir a tela ou por código', FocusShown);
+  ClickTab(2);
+  AssertFalse('depois do clique', FocusShown);
+  Press(VK_LEFT);
+  AssertTrue('seta', FocusShown);
+  ClickTab(3);
+  AssertFalse('clique depois da seta', FocusShown);
+  Edit.SetFocus;
+  NoKeys := Default(TKeyboardState);
+  GetKeyboardState(NoKeys);
+  Keys := NoKeys;
+  Keys[VK_TAB] := $80;
+  SetKeyboardState(Keys);
+  try
+    FBar.SetFocus;
+  finally
+    SetKeyboardState(NoKeys);
+  end;
+  AssertTrue('Tab', FocusShown);
+  FTheme.ThemeName := 'Verde';
+  AssertTrue('com tema', FocusShown);
+  Edit.SetFocus;
+  AssertFalse('sem o foco', FocusShown);
 end;
 
 procedure TTestThemeLooks.TabsShrink;

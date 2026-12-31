@@ -2,6 +2,12 @@
 
 As mudanças que podem exigir ajuste em aplicações existentes estão em **Atenção ao atualizar**.
 
+## 2.2.1 (31/12/2026)
+
+### Corrigido
+
+- `THyeTabBar`: a aba escolhida não fica mais com o contorno pontilhado do Windows ao usar o mouse ou abrir a tela. Com o teclado, o contorno é uma linha na cor de destaque.
+
 ## 2.2 (31/12/2026)
 
 Três pacotes novos: tema, painel com título e abas. Sem um `THyeTheme` na aplicação, os componentes existentes continuam como estavam.
