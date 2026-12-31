@@ -22,6 +22,7 @@ O título é o `Caption`. O texto chega pronto: o componente não formata númer
 | `Caption` | O título | |
 | `Value` | O valor em destaque. Vazio, aparece um traço | vazio |
 | `Detail` | A linha de baixo | vazio |
+| `ValueScale` | O tamanho da letra do valor, em porcentagem da letra do título (100 a 400) | 200 |
 | `ShowDetail` | `False`: só título e valor, no meio da altura. Para cartões baixos | `True` |
 | `AccentColor` | A faixa da esquerda. `clNone`: sem faixa | `clHighlight` |
 | `ValueColor` | A cor do valor. `clDefault`: a do `Font` | `clDefault` |
@@ -65,7 +66,7 @@ Um cartão com `Visible = False` cede o espaço aos outros.
 
 ## O que saber
 
-- **A linha do detalhe ocupa espaço mesmo vazia**, para os títulos de cartões vizinhos ficarem alinhados. Em cartões de até uns 70 px de altura, use `ShowDetail = False` em todos os da linha.
+- **A linha do detalhe ocupa espaço mesmo vazia**, para os títulos de cartões vizinhos ficarem alinhados. Em cartões de até uns 70 px de altura, use `ShowDetail = False` em todos os da linha. Um `ValueScale` menor, como 140, deixa o conjunto mais folgado.
 - **Valor comprido diminui de letra** até o tamanho do título. Se nem assim couber, termina em reticências: dê largura suficiente, para um número não aparecer pela metade.
 - **O leitor de tela lê só o título.** Se o valor for essencial para quem usa leitor, mostre-o também num `TLabel` ou numa grade.
 

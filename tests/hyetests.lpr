@@ -19,6 +19,7 @@ uses
   TestCompleta,
   TestTheme,
   TestThemeLooks,
+  TestUnits,
   TestHyeUtils;
 
 type

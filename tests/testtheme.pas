@@ -67,6 +67,7 @@ type
     procedure CardScaled;
     procedure CardTiny;
     procedure CardWithoutDetail;
+    procedure CardValueScale;
     procedure NoticeFollows;
     procedure NoticeIconSmooth;
   end;
@@ -782,6 +783,50 @@ begin
   Check('com tema');
   Card.IconCode := $E716;
   Check('com ícone');
+end;
+
+procedure TTestTheme.CardValueScale;
+var
+  Card: THyeInfoCard;
+  Double, Smaller: Integer;
+
+  // Altura do valor: as linhas com texto, no meio de um cartão só com ele.
+  function ValueRows: Integer;
+  var
+    Bmp: TBitmap;
+    X, Y: Integer;
+  begin
+    Result := 0;
+    Bmp := Shot(Card);
+    try
+      for Y := 2 to Bmp.Height - 3 do
+        for X := 12 to 100 do
+          if Bmp.Canvas.Pixels[X, Y] <> Bmp.Canvas.Pixels[Bmp.Width - 20, Y] then
+          begin
+            Inc(Result);
+            Break;
+          end;
+    finally
+      Bmp.Free;
+    end;
+  end;
+
+begin
+  Card := NewCard;
+  AssertEquals('padrão', 200, Card.ValueScale);
+  Card.Font.Height := -12;
+  Card.Caption := '';
+  Card.ShowDetail := False;
+  Card.Value := '888';
+  ShowForm;
+  Double := ValueRows;
+  Card.ValueScale := 140;
+  Smaller := ValueRows;
+  AssertTrue(Format('menor (%d e %d)', [Double, Smaller]), (Smaller > 0) and (Smaller < Double));
+  Card.ValueScale := 5;
+  AssertEquals('mínimo', 100, Card.ValueScale);
+  Card.ValueScale := 900;
+  AssertEquals('máximo', 400, Card.ValueScale);
 end;
 
 procedure TTestTheme.NoticeFollows;

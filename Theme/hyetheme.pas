@@ -22,7 +22,7 @@ unit HyeTheme;
 interface
 
 uses
-  Windows, Classes, SysUtils, Types, Math, Controls, Graphics, Forms, ImgList, Grids, DBGrids;
+  Windows, Classes, SysUtils, Types, Math, Controls, Graphics, Forms, ImgList, Grids, DBGrids, StdCtrls;
 
 type
   { As cores, pelo papel. Cor nova entra no fim: a ordem faz parte das mensagens. }
@@ -845,6 +845,9 @@ begin
     if Owner is TDBGrid then
     begin
       TDBGrid(Owner).Options := TDBGrid(Owner).Options - [dgColLines, dgIndicator];
+      // O padrão da TDBGrid mostra as barras de rolagem mesmo sem ter o que rolar.
+      if Grid.ScrollBars = StdCtrls.ssBoth then
+        Grid.ScrollBars := StdCtrls.ssAutoBoth;
       FOnPrepareDB := TDBGrid(Owner).OnPrepareCanvas;
       TDBGrid(Owner).OnPrepareCanvas := @PrepareCanvasDB;
     end

@@ -7,7 +7,7 @@ unit TestThemeLooks;
 interface
 
 uses
-  Classes, SysUtils, Types, Forms, Controls, Graphics, StdCtrls, ComCtrls, ExtCtrls, Grids, DBGrids, DB, BufDataset, LCLType,
+  Classes, SysUtils, Types, Math, Forms, Controls, Graphics, StdCtrls, ComCtrls, ExtCtrls, Grids, DBGrids, DB, BufDataset, LCLType,
   testregistry, HyeTestCase, HyeTheme, HyeSectionPanel, HyeTabBar;
 
 type
@@ -16,6 +16,9 @@ type
 
   TTestThemeLooks = class(THyeTestCase)
   private
+    FLayoutError: string;
+    FSplitter: TSplitter;
+    FFrameForm: TForm;
     FTheme: THyeTheme;
     FPages: TPageControl;
     FBar: THyeTabBar;
@@ -27,6 +30,11 @@ type
     procedure PagesFreeBar(Sender: TObject);
     procedure GridPrepare(Sender: TObject; ACol, ARow: Integer; AState: TGridDrawState);
     procedure GridPrepareDB(Sender: TObject; DataCol: Integer; Column: TColumn; AState: TGridDrawState);
+    procedure AppException(Sender: TObject; E: Exception);
+    procedure RowResize(Sender: TObject);
+    procedure NewCrowdedForm;
+    procedure CheckLayout(const AWhere: string);
+    procedure SetState(AState: TWindowState);
     procedure ShowForm;
     procedure NewTabs;
     procedure ClickTab(AIndex: Integer);
@@ -46,6 +54,7 @@ type
     procedure SectionStreamed;
     procedure SectionScaled;
     procedure SectionTiny;
+    procedure SectionAccent;
     procedure TabsHidden;
     procedure TabsPageFillsControl;
     procedure TabsPageColor;
@@ -64,6 +73,10 @@ type
     procedure TabsEmpty;
     procedure TabsStreamed;
     procedure TabsFollowTheme;
+    procedure TabsMaximizedMinimized;
+    procedure TabsMinimized;
+    procedure TabsShrunkSlowly;
+    procedure TabsSplitterThenMinimized;
     procedure GridDressed;
     procedure GridFollows;
     procedure GridKeepsOwnColor;
@@ -95,6 +108,7 @@ end;
 
 procedure TTestThemeLooks.TearDown;
 begin
+  Application.OnException := nil;
   FreeAndNil(FTheme);
   inherited TearDown;
 end;
@@ -363,6 +377,30 @@ begin
   PixelAt(Section, 1, 1);
 end;
 
+procedure TTestThemeLooks.SectionAccent;
+var
+  Section: THyeSectionPanel;
+begin
+  Section := THyeSectionPanel.Create(FForm);
+  Section.Parent := FForm;
+  Section.SetBounds(10, 10, 200, 100);
+  ShowForm;
+  AssertEquals('padrão', clNone, Section.AccentColor);
+  Section.AccentColor := HyeThemeColor(tcNegative);
+  AssertEquals('no tema', ColorToRGB(HyeThemeColor(tcNegative)), PixelAt(Section, 1, 50));
+  AssertTrue('longe do canto', PixelAt(Section, 1, 4) <> ColorToRGB(HyeThemeColor(tcNegative)));
+  FTheme.ThemeName := 'Grafite';
+  AssertEquals('acompanha', HyeThemeColor(tcNegative), Section.AccentColor);
+  Section.AccentColor := clFuchsia;
+  FTheme.ThemeName := 'Azul';
+  AssertEquals('a do programador fica', clFuchsia, Section.AccentColor);
+  FreeAndNil(FTheme);
+  Pump(2);
+  AssertEquals('sem tema', ColorToRGB(clFuchsia), PixelAt(Section, 1, 50));
+  Section.SetBounds(10, 10, 3, 3);   // sem lugar para ele
+  Pump(2);
+end;
+
 { ---------------------------------------------------------------- Abas }
 
 procedure TTestThemeLooks.TabsHidden;
@@ -590,6 +628,202 @@ begin
   AssertEquals(ColorToRGB(clHighlight), PixelAt(FBar, X, FBar.Height - 2));
 end;
 
+{ Uma tela cheia de controles presos às bordas, com abas dentro de abas. Com as páginas quase sem altura,
+  eles trocam de lugar sem parar, e a LCL desiste com "loop detected". }
+
+procedure TTestThemeLooks.AppException(Sender: TObject; E: Exception);
+begin
+  if FLayoutError = '' then
+    FLayoutError := E.ClassName + ': ' + E.Message;
+end;
+
+// Reparte a largura entre os quatro cartões, como fazem as telas.
+procedure TTestThemeLooks.RowResize(Sender: TObject);
+var
+  Row: TPanel;
+  I, Room: Integer;
+begin
+  Row := TPanel(Sender);
+  Room := Row.ClientWidth - 30;
+  for I := 0 to Row.ControlCount - 1 do
+  begin
+    Row.Controls[I].BorderSpacing.Right := 10 * Ord(I < Row.ControlCount - 1);
+    Row.Controls[I].Width := Max(60, Room div 4);
+    Row.Controls[I].Invalidate;
+  end;
+end;
+
+procedure TTestThemeLooks.NewCrowdedForm;
+
+  function Add(AClass: TControlClass; AParent: TWinControl; AAlign: TAlign; ASize, ALeft, ATop: Integer): TControl;
+  begin
+    Result := AClass.Create(FForm);
+    Result.Align := AAlign;
+    if AAlign in [alTop, alBottom] then
+      Result.SetBounds(ALeft, ATop, 1100, ASize)
+    else
+      Result.SetBounds(ALeft, ATop, ASize, 300);
+    Result.Parent := AParent;
+  end;
+
+  function AddTabs(AParent: TWinControl; const ACaptions: array of string): TPageControl;
+  var
+    Bar: THyeTabBar;
+    Page: TTabSheet;
+    I: Integer;
+  begin
+    Result := TPageControl.Create(FForm);
+    Result.Parent := AParent;
+    Result.Align := alClient;
+    Result.BorderSpacing.Around := 4;
+    for I := 0 to High(ACaptions) do
+    begin
+      Page := Result.AddTabSheet;
+      Page.Caption := ACaptions[I];
+    end;
+    Bar := THyeTabBar(Add(THyeTabBar, AParent, alTop, 36, 0, 0));
+    Bar.BorderSpacing.Left := 8;
+    Bar.BorderSpacing.Right := 8;
+    Bar.PageControl := Result;
+  end;
+
+var
+  Outer, Inner: TPageControl;
+  Page: TTabSheet;
+  Row: TPanel;
+  Section: THyeSectionPanel;
+  I: Integer;
+begin
+  Application.OnException := @AppException;
+  FLayoutError := '';
+  FForm.SetBounds(40, 40, 1166, 760);
+  Add(TPanel, FForm, alTop, 64, 0, 0);
+  Outer := AddTabs(FForm, ['Um', 'Dois']);
+  // As telas ficam em forms embutidos nas páginas.
+  FFrameForm := TForm.CreateNew(FForm);
+  FFrameForm.BorderStyle := bsNone;
+  FFrameForm.SetBounds(0, 0, 1150, 600);
+  Inner := AddTabs(FFrameForm, ['Três', 'Quatro']);
+  Page := Inner.Pages[0];
+
+  Row := TPanel(Add(TPanel, Page, alTop, 64, 4, 4));
+  Row.BevelOuter := bvNone;
+  Row.BorderSpacing.Around := 4;
+  for I := 0 to 3 do
+    Add(TPanel, Row, alLeft, 220, I * 221, 0);
+  Section := THyeSectionPanel(Add(THyeSectionPanel, Page, alRight, 540, 590, 66));
+  Section.BorderSpacing.Right := 4;
+  Section.Caption := 'Direita';
+  Add(TDBGrid, Section, alClient, 500, 0, 0);
+  TSplitter(Add(TSplitter, Page, alRight, 6, 584, 66)).ResizeAnchor := akRight;
+  Add(TDBGrid, Page, alClient, 580, 4, 66).BorderSpacing.Left := 4;
+  with TLabel(Add(TLabel, Page, alBottom, 34, 8, 530)) do
+  begin
+    AutoSize := False;
+    BorderSpacing.Left := 8;
+    BorderSpacing.Right := 8;
+  end;
+  Section := THyeSectionPanel(Add(THyeSectionPanel, Page, alBottom, 170, 4, 360));
+  Section.BorderSpacing.Left := 4;
+  Section.BorderSpacing.Right := 4;
+  Section.Caption := 'Embaixo';
+  Add(TDBGrid, Section, alClient, 1100, 0, 0);
+  FSplitter := TSplitter(Add(TSplitter, Page, alBottom, 6, 0, 354));
+  FSplitter.ResizeAnchor := akBottom;
+  Row.OnResize := @RowResize;
+
+  FFrameForm.Parent := Outer.Pages[0];
+  FFrameForm.Align := alClient;
+  FFrameForm.Visible := True;
+  FForm.Show;
+  Pump(5);
+  Application.Idle(False);
+  Pump(3);
+  CheckLayout('ao abrir');
+end;
+
+procedure TTestThemeLooks.CheckLayout(const AWhere: string);
+begin
+  AssertEquals(AWhere, '', FLayoutError);
+end;
+
+procedure TTestThemeLooks.SetState(AState: TWindowState);
+begin
+  FForm.WindowState := AState;
+  Pump(5);
+  Application.Idle(False);
+end;
+
+procedure TTestThemeLooks.TabsMaximizedMinimized;
+var
+  I: Integer;
+begin
+  NewCrowdedForm;
+  for I := 1 to 3 do
+  begin
+    SetState(wsMaximized);
+    CheckLayout('maximizar');
+    SetState(wsMinimized);
+    CheckLayout('minimizar');
+    SetState(wsMaximized);
+    CheckLayout('restaurar');
+  end;
+end;
+
+procedure TTestThemeLooks.TabsMinimized;
+var
+  I, Before: Integer;
+begin
+  NewCrowdedForm;
+  Before := FSplitter.Top;
+  for I := 1 to 3 do
+  begin
+    SetState(wsMinimized);
+    CheckLayout('minimizar');
+    SetState(wsNormal);
+    CheckLayout('restaurar');
+  end;
+  AssertEquals('nada saiu do lugar', Before, FSplitter.Top);
+end;
+
+procedure TTestThemeLooks.TabsShrunkSlowly;
+begin
+  NewCrowdedForm;
+  while FForm.Height > 200 do
+  begin
+    FForm.Height := FForm.Height - 7;
+    Pump(1);
+    CheckLayout('altura ' + IntToStr(FForm.Height));
+  end;
+  FForm.Height := 760;
+  Pump(2);
+  while FForm.Width > 260 do
+  begin
+    FForm.Width := FForm.Width - 23;
+    Pump(1);
+    CheckLayout('largura ' + IntToStr(FForm.Width));
+  end;
+  FForm.Width := 1166;
+  Pump(2);
+  CheckLayout('de volta');
+end;
+
+procedure TTestThemeLooks.TabsSplitterThenMinimized;
+begin
+  NewCrowdedForm;
+  FSplitter.MoveSplitter(-240);
+  Pump(3);
+  CheckLayout('separador');
+  SetState(wsMinimized);
+  CheckLayout('minimizar');
+  SetState(wsNormal);
+  CheckLayout('restaurar');
+  SetState(wsMaximized);
+  SetState(wsMinimized);
+  SetState(wsMaximized);
+  CheckLayout('maximizado');
+end;
+
 { ---------------------------------------------------------------- Grade }
 
 procedure TTestThemeLooks.GridDressed;
@@ -717,6 +951,7 @@ begin
   FTheme.ThemeName := 'Verde';
   AssertEquals(HyeThemeColor(tcHeader), Grid.FixedColor);
   Data.Close;
+  AssertTrue('barras só quando precisa', Grid.ScrollBars = ssAutoBoth);
 end;
 
 { ---------------------------------------------------------------- Ícones }

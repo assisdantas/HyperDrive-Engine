@@ -12,7 +12,7 @@ unit HyeUtils;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, Dialogs, DB, DBGrids,
+  Classes, SysUtils, Math, Types, Forms, Controls, StdCtrls, Dialogs, DB, DBGrids,
   Grids, LResources, Translations, LCLTranslator;
 
 type
@@ -28,6 +28,11 @@ function CalculateGrandTotal(Query: TDataSet; AField: String): Double;
   dentro dele. Grades ficam sempre de fora: o campo que há nelas é o editor de célula. }
 procedure ClearAllEdits(AParent: TWinControl; const IgnoreList: array of String);
 function HaveEmptyEdit(AParent: TWinControl; const IgnoreList: array of String): Boolean;
+
+{ Reparte a largura de ARow entre os controles visíveis, na proporção dos pesos, com AGap entre eles. Os
+  controles devem ter Align = alLeft. Chame no OnResize de ARow e ao mostrar ou esconder um deles. }
+procedure DistributeWidths(ARow: TWinControl; const AControls: array of TControl; const AWeights: array of Integer;
+  AGap: Integer = 10);
 
 // Aceita 'R$ 1.234,56'. O ponto é sempre separador de milhar, e a vírgula, decimal.
 function TryParseCurrency(const AText: String; out AValue: Double): Boolean;
@@ -188,6 +193,44 @@ begin
       Exit(True);
   end;
   Result := False;
+end;
+
+procedure DistributeWidths(ARow: TWinControl; const AControls: array of TControl; const AWeights: array of Integer;
+  AGap: Integer);
+var
+  I, Total, Count, Room, Left, Share: Integer;
+begin
+  if Length(AControls) <> Length(AWeights) then
+    raise EArgumentException.Create('DistributeWidths: um peso para cada controle');
+  Total := 0;
+  Count := 0;
+  for I := 0 to High(AControls) do
+    if AControls[I].Visible then
+    begin
+      Inc(Total, AWeights[I]);
+      Inc(Count);
+    end;
+  if Total <= 0 then
+    Exit;
+  AGap := ARow.Scale96ToFont(AGap);
+  Room := Max(0, ARow.ClientWidth - AGap * (Count - 1));
+  Left := Room;
+  ARow.DisableAlign;
+  try
+    for I := 0 to High(AControls) do
+      if AControls[I].Visible then
+      begin
+        Dec(Count);
+        Share := Int64(Room) * AWeights[I] div Total;
+        if Count = 0 then
+          Share := Left;   // com os pixels que sobraram do arredondamento
+        Dec(Left, Share);
+        AControls[I].BorderSpacing.Right := IfThen(Count > 0, AGap, 0);
+        AControls[I].Width := Share;
+      end;
+  finally
+    ARow.EnableAlign;
+  end;
 end;
 
 { ---------------------------------------------------------------- Texto }

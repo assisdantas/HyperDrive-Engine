@@ -50,7 +50,7 @@ Soltar o componente no form já acrescenta o pacote ao projeto. Quem cria o comp
 | `THyeTabBar` | `hyebartabs` | `HyeTabBar` |
 | `THyeTheme` | `hyeapptheme` | `HyeTheme` |
 
-A unit `hyeutils`, da pasta `HyEUnidades`, não tem pacote: copie-a para o projeto ou aponte o caminho dela em **Opções do projeto > Caminhos > Outros arquivos de units**.
+As units da pasta `HyEUnidades` não têm pacote: copie a de que precisa para o projeto ou aponte o caminho da pasta em **Opções do projeto > Caminhos > Outros arquivos de units**.
 
 ## Atualizar
 

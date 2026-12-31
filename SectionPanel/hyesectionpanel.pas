@@ -39,6 +39,8 @@ type
   THyeSectionPanel = class(TCustomPanel)
   private
     FThemeBack: TColor;     // o que o tema pôs em Color; clNone: nada
+    FAccentColor: TColor;
+    procedure SetAccentColor(const AValue: TColor);
     procedure ThemeChanged(var Message: THyeThemeMessage); message 'HyeThemeChanged';
   protected
     class function GetControlClassDefaultSize: TSize; override;
@@ -49,6 +51,8 @@ type
     constructor Create(AOwner: TComponent); override;
     procedure EraseBackground(DC: HDC); override;
   published
+    { O filete da esquerda. clNone: sem filete. Uma cor do tema passa para a equivalente a cada troca. }
+    property AccentColor: TColor read FAccentColor write SetAccentColor default clNone;
     property Align;
     property Anchors;
     property AutoSize;
@@ -84,6 +88,8 @@ const
   TITLE_MARGIN = 12;
   INSET = 8;
   CARD_RADIUS = 6;
+  ACCENT_WIDTH = 4;
+  ACCENT_INSET = 10;
   // Posições em THyeThemeColor.
   THEME_BRAND = 0;
   THEME_SURFACE = 2;
@@ -139,6 +145,7 @@ begin
   with GetControlClassDefaultSize do
     SetInitialBounds(0, 0, CX, CY);
   FThemeBack := clNone;
+  FAccentColor := clNone;
   QueryTheme(Theme);
   if Assigned(Theme.Colors) then
     ThemeChanged(Theme);
@@ -153,8 +160,17 @@ end;
 { O fundo fica em Color, e não só no desenho, para os rótulos de dentro o herdarem. Color fora do padrão
   é do programador e fica. }
 procedure THyeSectionPanel.ThemeChanged(var Message: THyeThemeMessage);
+var
+  I: Integer;
 begin
   Message.Handled := True;
+  if (FAccentColor <> clNone) and Assigned(Message.Colors) and Assigned(Message.OldColors) then
+    for I := 0 to Message.Count - 1 do
+      if Message.OldColors[I] = FAccentColor then
+      begin
+        FAccentColor := Message.Colors[I];
+        Break;
+      end;
   if (Color = clWindow) or ((FThemeBack <> clNone) and (Color = FThemeBack)) then
   begin
     FThemeBack := clNone;
@@ -168,6 +184,14 @@ begin
   end
   else
     FThemeBack := clNone;
+  Invalidate;
+end;
+
+procedure THyeSectionPanel.SetAccentColor(const AValue: TColor);
+begin
+  if FAccentColor = AValue then
+    Exit;
+  FAccentColor := AValue;
   Invalidate;
 end;
 
@@ -219,6 +243,21 @@ begin
     Canvas.Brush.Color := Color;
     Canvas.Pen.Color := MixColor(Color, clWindowText, 20);
     Canvas.Rectangle(ClientRect);
+  end;
+  if FAccentColor <> clNone then
+  begin
+    R := Rect(0, 0, Scale96ToFont(ACCENT_WIDTH), ClientHeight);
+    // Com os cantos arredondados, o filete não chega a eles.
+    if Assigned(Theme.Colors) then
+      InflateRect(R, 0, -Scale96ToFont(ACCENT_INSET));
+    if R.Bottom > R.Top then
+      if Assigned(Theme.Colors) then
+        DrawCard(Hub, Canvas, Rect(R.Left, R.Top, R.Right + 1, R.Bottom + 1), Scale96ToFont(ACCENT_WIDTH) div 2, FAccentColor, clNone)
+      else
+      begin
+        Canvas.Brush.Color := FAccentColor;
+        Canvas.FillRect(R);
+      end;
   end;
   if Caption = '' then
     Exit;

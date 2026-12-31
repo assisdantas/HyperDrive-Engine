@@ -23,6 +23,9 @@ interface
 uses
   Classes, SysUtils, Types, Math, LCLType, LMessages, Controls, Graphics, ImgList, Forms;
 
+const
+  DEFAULT_VALUE_SCALE = 200;
+
 type
 
   { O papel do cartão no tema. O nome é o de THyeThemeColor, da unit HyeTheme. }
@@ -60,6 +63,8 @@ type
     FIconCode: Word;
     FThemeRole: THyeCardRole;
     FShowDetail: Boolean;
+    FValueScale: Integer;
+    procedure SetValueScale(const AValue: Integer);
     procedure SetShowDetail(const AValue: Boolean);
     procedure SetIconCode(const AValue: Word);
     procedure SetThemeRole(const AValue: THyeCardRole);
@@ -107,6 +112,9 @@ type
     { False: o cartão fica só com título e valor, no meio da altura. Com True, a linha do detalhe ocupa
       espaço mesmo vazia, para alinhar cartões vizinhos. }
     property ShowDetail: Boolean read FShowDetail write SetShowDetail default True;
+    { O tamanho da letra do valor, em porcentagem da letra do título. De 100 a 400. Se o valor não cabe na
+      largura, diminui até a do título. }
+    property ValueScale: Integer read FValueScale write SetValueScale default DEFAULT_VALUE_SCALE;
     // A faixa da esquerda. clNone: sem faixa.
     property AccentColor: TColor read FAccentColor write SetAccentColor default clHighlight;
     // A cor do valor. clDefault: a mesma do Font.
@@ -166,7 +174,6 @@ const
   THEME_SOFT_TEXT = 5;
   THEME_HIGHLIGHT = 13;
 
-  VALUE_SCALE = 2;      // o valor tem o dobro da letra do título
   NO_VALUE = '—';
 
 procedure Register;
@@ -196,6 +203,7 @@ begin
   FValueColor := clDefault;
   FImageIndex := -1;
   FShowDetail := True;
+  FValueScale := DEFAULT_VALUE_SCALE;
   FImagesLink := TChangeLink.Create;
   FImagesLink.OnChange := @ImagesChanged;
   Color := clWindow;
@@ -306,7 +314,7 @@ begin
   Base := Abs(GetFontData(Font.Reference.Handle).Height);
   Canvas.Font := Font;
   Canvas.Font.Style := Canvas.Font.Style + [fsBold];
-  Size := Base * VALUE_SCALE;
+  Size := MulDiv(Base, FValueScale, 100);
   Canvas.Font.Height := -Size;
   while (Size > Base) and (Canvas.TextWidth(Shown) > AWidth) do
   begin
@@ -560,6 +568,14 @@ begin
   if FShowDetail = AValue then
     Exit;
   FShowDetail := AValue;
+  Invalidate;
+end;
+
+procedure THyeInfoCard.SetValueScale(const AValue: Integer);
+begin
+  if FValueScale = EnsureRange(AValue, 100, 400) then
+    Exit;
+  FValueScale := EnsureRange(AValue, 100, 400);
   Invalidate;
 end;
 

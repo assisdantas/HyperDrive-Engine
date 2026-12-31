@@ -16,7 +16,7 @@ Componentes visuais para [Lazarus](https://www.lazarus-ide.org/) e Free Pascal, 
 | [`THyeTabBar`](TabBar/README.md) | Abas com o desenho da suíte para um `TPageControl` | `TabBar/hyebartabs.lpk` |
 | [`THyeTheme`](Theme/README.md) | Cores da aplicação num lugar só, com troca de tema nas telas abertas. Os outros componentes o seguem, se ele existir | `Theme/hyeapptheme.lpk` |
 
-Há também a unit [`hyeutils`](HyEUnidades/README.md), com funções para grades e campos.
+Há também [units avulsas](HyEUnidades/README.md), sem pacote: `hyeutils` (campos e textos), `hyegrid` (ordenação e aparência de grades), `hyedraw` (desenho suavizado) e `hyesettings` (preferências e lugar da janela).
 
 ![Demonstração: consulta de pedidos](docs/demo-completa.png)
 
@@ -72,7 +72,7 @@ Registre os onze pacotes no Lazarus antes de abri-las. Nenhuma precisa de banco 
 
 ## Testes
 
-O projeto [`tests/hyetests.lpi`](tests/hyetests.lpi) testa o cálculo dos períodos, os campos de data, o comportamento da janela, o painel de espera, os campos de valor, o intervalo de datas, o campo de pesquisa, o cartão, os avisos, o tema, a seção, as abas, a unit `hyeutils` e a demonstração completa. Com os onze pacotes registrados no Lazarus, compile e rode a partir da pasta do repositório:
+O projeto [`tests/hyetests.lpi`](tests/hyetests.lpi) testa o cálculo dos períodos, os campos de data, o comportamento da janela, o painel de espera, os campos de valor, o intervalo de datas, o campo de pesquisa, o cartão, os avisos, o tema, a seção, as abas, as units avulsas e a demonstração completa. Com os onze pacotes registrados no Lazarus, compile e rode a partir da pasta do repositório:
 
 ```powershell
 lazbuild tests\hyetests.lpi

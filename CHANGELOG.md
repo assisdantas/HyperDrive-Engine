@@ -10,10 +10,14 @@ Sem um `THyeTheme` na aplicação, os componentes existentes continuam como esta
 
 - Componente `THyeTheme`: cores da aplicação num lugar só, com troca de tema nas telas abertas, temas prontos e temas da aplicação. Os outros componentes o seguem, sem depender do pacote. Demonstração em `demos/tema`.
 - `THyeTheme`: `StyleGrid` veste uma grade e `FillIcons` enche uma `TImageList` de ícones. Os dois acompanham a troca de tema.
-- Componente `THyeSectionPanel`: painel com título, no papel do `TGroupBox`.
+- Componente `THyeSectionPanel`: painel com título, no papel do `TGroupBox`, e filete colorido opcional.
 - Componente `THyeTabBar`: abas com o desenho da suíte para um `TPageControl`.
 - `THyeInfoCard`: `IconCode` desenha um ícone da fonte Segoe MDL2 Assets na cor do cartão, com ou sem tema. `ThemeRole` escolhe a cor do cartão pelo papel no tema.
-- `THyeInfoCard`: `ShowDetail = False` deixa o cartão só com título e valor, para cartões baixos.
+- `THyeInfoCard`: `ShowDetail = False` deixa o cartão só com título e valor, para cartões baixos. `ValueScale` escolhe o tamanho do valor.
+- Unit `hyegrid`: ordenação pelo título, em memória e com os totais no lugar; colunas na largura da grade; linha de total e valor negativo.
+- Unit `hyedraw`: barras, colunas, linhas, áreas e pontos com as bordas suaves, para gráficos e controles próprios.
+- Unit `hyesettings`: preferências do usuário e lugar da janela num `.ini`.
+- `hyeutils`: `DistributeWidths` reparte a largura de uma linha entre os controles visíveis.
 
 ### Corrigido
 

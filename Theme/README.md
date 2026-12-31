@@ -75,7 +75,8 @@ HyeTheme1.StyleGrid(grdPedidos);
 Tira as linhas verticais, o indicador e a borda, alterna a cor das linhas, clareia o cabeçalho e a seleção e deixa as linhas com 25 px. As cores acompanham a troca de tema; a que você mudar depois fica.
 
 - Chame depois de atribuir o `OnPrepareCanvas` da grade. O seu evento continua valendo e roda por último.
-- A largura das colunas não muda. Para preencher a grade, use `AutoFillColumns`, da LCL.
+- Na `TDBGrid`, as barras de rolagem passam a aparecer só quando há o que rolar.
+- A largura das colunas não muda. Para preencher a grade, ordenar pelo título ou destacar totais, veja a unit [`hyegrid`](../HyEUnidades/README.md).
 - Com `Active = False`, a grade fica com as últimas cores.
 
 ## Ícones
@@ -96,7 +97,7 @@ Para a troca de tema alcançar a lista, ela precisa ter um dono, como toda `TIma
 | `THyePanelTitle` | Fundo na cor da marca, textos em branco e botões desenhados. Em marca clara, os textos usam `tcText` |
 | `THyePeriodButton`, `THyeDateRangeEdit` | Calendário na cor da marca, no lugar da imagem do botão |
 | `THyeInfoCard` | Cantos arredondados e as cores do tema. Veja o [README dele](../InfoCard/README.md) |
-| `THyeSectionPanel` | Cantos arredondados e título na cor da marca |
+| `THyeSectionPanel` | Cantos arredondados e título na cor da marca. `AccentColor` acompanha a troca |
 | `THyeTabBar` | Aba ativa na cor da marca, com a linha na de destaque |
 | `THyeLoadingPanel` | Anel e barra na cor da marca, fundo `tcSurface` |
 | `THyeNotification` | Fundo e textos do tema; informação na cor da marca e erro em `tcNegative` |

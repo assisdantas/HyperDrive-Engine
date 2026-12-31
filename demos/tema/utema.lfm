@@ -218,18 +218,35 @@ object frmTema: TfrmTema
         BorderSpacing.Around = 8
         Caption = 'Últimos lançamentos'
         TabOrder = 0
-        object grdMovimento: TStringGrid
+        object grdMovimento: TDBGrid
           Left = 8
           Height = 140
           Top = 34
           Width = 734
           Align = alClient
-          AutoFillColumns = True
-          ColCount = 3
-          FixedCols = 0
-          Options = [goFixedHorzLine, goHorzLine, goRowSelect]
-          RowCount = 6
+          Columns = <          
+            item
+              Title.Caption = 'Data'
+              Width = 90
+              FieldName = 'DATA'
+            end          
+            item
+              Title.Caption = 'Histórico'
+              Width = 220
+              FieldName = 'HISTORICO'
+            end          
+            item
+              Alignment = taRightJustify
+              Title.Alignment = taRightJustify
+              Title.Caption = 'Valor'
+              Width = 100
+              DisplayFormat = '#,##0.00'
+              FieldName = 'VALOR'
+            end>
+          DataSource = dsMovimento
+          Options = [dgTitles, dgColumnResize, dgRowLines, dgTabs, dgRowSelect, dgAlwaysShowSelection]
           TabOrder = 0
+          OnDrawColumnCell = grdMovimentoDrawColumnCell
         end
       end
     end
@@ -246,5 +263,9 @@ object frmTema: TfrmTema
   object Avisos: THyeNotification
     Left = 740
     Top = 197
+  end
+  object dsMovimento: TDataSource
+    Left = 560
+    Top = 24
   end
 end

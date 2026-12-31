@@ -17,7 +17,7 @@ unit HyeTabBar;
 interface
 
 uses
-  Classes, SysUtils, Windows, Types, LCLType, Controls, ComCtrls, Graphics, Forms;
+  Classes, SysUtils, Math, Windows, Types, LCLType, Controls, ComCtrls, Graphics, Forms;
 
 type
   { O tema da aplicação, do pacote hyeapptheme, sem depender dele. A mesma declaração está na unit
@@ -49,6 +49,7 @@ type
     procedure SetPageControl(AValue: TPageControl);
     procedure SetHot(AValue: Integer);
     procedure HideTabs(AHide: Boolean);
+    procedure LimitPages(ALimit: Boolean);
     procedure HookPages;
     procedure UnhookPages;
     procedure ColorPages(ABack: TColor);
@@ -107,6 +108,7 @@ const
   // Medidas a 96 DPI.
   TAB_PADDING = 16;
   LINE_HEIGHT = 3;
+  MIN_PAGE = 60;
   // Posições em THyeThemeColor.
   THEME_BRAND = 0;
   THEME_BORDER = 3;
@@ -158,6 +160,33 @@ type
 function SetWindowSubclass(AWnd: HWND; AProc: TSubclassProc; AId, AData: PtrUInt): BOOL; stdcall; external 'comctl32.dll';
 function RemoveWindowSubclass(AWnd: HWND; AProc: TSubclassProc; AId: PtrUInt): BOOL; stdcall; external 'comctl32.dll';
 function DefSubclassProc(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall; external 'comctl32.dll';
+
+{ A altura que os controles alTop ocupam, descendo pelos alClient: o que há numa página pode estar num
+  painel, num form embutido ou em outras abas. }
+function TopHeight(AParent: TWinControl): Integer;
+var
+  I, Inner: Integer;
+  Child: TControl;
+begin
+  Result := 0;
+  Inner := 0;
+  for I := 0 to AParent.ControlCount - 1 do
+  begin
+    Child := AParent.Controls[I];
+    if AParent is TCustomTabControl then
+      Inner := Max(Inner, TopHeight(TWinControl(Child)))   // qualquer página pode ser a próxima
+    else if Child.IsControlVisible then
+      case Child.Align of
+        alTop:
+          Inc(Result, Child.Height + Child.BorderSpacing.AroundTop + Child.BorderSpacing.AroundBottom);
+        alClient:
+          if Child is TWinControl then
+            Inner := Max(Inner, TopHeight(TWinControl(Child)) + Child.BorderSpacing.AroundTop
+              + Child.BorderSpacing.AroundBottom);
+      end;
+  end;
+  Inc(Result, Inner);
+end;
 
 { O TPageControl pergunta por TCM_ADJUSTRECT quanto sobra para a página, descontada a moldura. Sem mexer
   no retângulo, a página ocupa tudo e a cobre. }
@@ -241,6 +270,7 @@ begin
   if Assigned(FPageControl) and (ComponentState * [csDesigning, csLoading] = [])
     and not (csDestroying in FPageControl.ComponentState) then
   begin
+    LimitPages(AHide);
     if AHide then
       HookPages
     else
@@ -251,6 +281,29 @@ begin
     FPageControl.ShowTabs := not AHide;   // refaz também o tamanho das páginas
     if AHide then
       ColorPages(GetRGBColorResolvingParent);
+  end;
+end;
+
+{ Uma página mais baixa que os controles alTop dela, como ao minimizar, faz os alBottom trocarem de lugar
+  sem parar, e a LCL desiste com "loop detected". Com o mínimo, a página para de encolher, e o que passa da
+  área fica escondido. É o mínimo da interface: Constraints continua do programador. }
+procedure THyeTabBar.LimitPages(ALimit: Boolean);
+var
+  I, MinWidth, MinHeight: Integer;
+  Page: TTabSheet;
+begin
+  for I := 0 to FPageControl.PageCount - 1 do
+  begin
+    Page := FPageControl.Pages[I];
+    MinWidth := 0;
+    MinHeight := 0;
+    if ALimit then
+    begin
+      MinWidth := Scale96ToFont(MIN_PAGE);
+      MinHeight := MinWidth + TopHeight(Page);
+    end;
+    if (Page.Constraints.MinInterfaceHeight <> MinHeight) or (Page.Constraints.MinInterfaceWidth <> MinWidth) then
+      Page.Constraints.SetInterfaceConstraints(MinWidth, MinHeight, 0, 0);
   end;
 end;
 
@@ -302,6 +355,7 @@ begin
     FPageControl.ShowTabs := True;
     HideTabs(True);
   end;
+  LimitPages(True);   // o conteúdo das páginas pode ter mudado
   if (State = FShown) and (FPageBack = GetRGBColorResolvingParent) then
     Exit;
   ColorPages(GetRGBColorResolvingParent);
