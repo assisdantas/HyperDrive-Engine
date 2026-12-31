@@ -13,6 +13,7 @@ Sem um `THyeTheme` na aplicação, os componentes existentes continuam como esta
 - Componente `THyeSectionPanel`: painel com título, no papel do `TGroupBox`.
 - Componente `THyeTabBar`: abas com o desenho da suíte para um `TPageControl`.
 - `THyeInfoCard`: `IconCode` desenha um ícone da fonte Segoe MDL2 Assets na cor do cartão, com ou sem tema. `ThemeRole` escolhe a cor do cartão pelo papel no tema.
+- `THyeInfoCard`: `ShowDetail = False` deixa o cartão só com título e valor, para cartões baixos.
 
 ### Corrigido
 

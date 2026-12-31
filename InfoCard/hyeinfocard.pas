@@ -59,6 +59,8 @@ type
     FHot: Boolean;
     FIconCode: Word;
     FThemeRole: THyeCardRole;
+    FShowDetail: Boolean;
+    procedure SetShowDetail(const AValue: Boolean);
     procedure SetIconCode(const AValue: Word);
     procedure SetThemeRole(const AValue: THyeCardRole);
     procedure ThemeChanged(var Message: THyeThemeMessage); message 'HyeThemeChanged';
@@ -102,6 +104,9 @@ type
     property Value: string read FValue write SetValue;
     // A linha de baixo.
     property Detail: TTranslateString read FDetail write SetDetail;
+    { False: o cartão fica só com título e valor, no meio da altura. Com True, a linha do detalhe ocupa
+      espaço mesmo vazia, para alinhar cartões vizinhos. }
+    property ShowDetail: Boolean read FShowDetail write SetShowDetail default True;
     // A faixa da esquerda. clNone: sem faixa.
     property AccentColor: TColor read FAccentColor write SetAccentColor default clHighlight;
     // A cor do valor. clDefault: a mesma do Font.
@@ -190,6 +195,7 @@ begin
   FAccentColor := clHighlight;
   FValueColor := clDefault;
   FImageIndex := -1;
+  FShowDetail := True;
   FImagesLink := TChangeLink.Create;
   FImagesLink.OnChange := @ImagesChanged;
   Color := clWindow;
@@ -457,7 +463,10 @@ begin
   TitleHeight := Canvas.TextHeight('Áj');
   SelectValueFont(MaxInt);
   ValueHeight := Canvas.TextHeight('Áj');
-  Y := Max(1, (ClientHeight - 2 * (TitleHeight + Gap) - ValueHeight) div 2);
+  Y := TitleHeight + Gap + ValueHeight;
+  if FShowDetail then
+    Inc(Y, Gap + TitleHeight);
+  Y := Max(1, (ClientHeight - Y) div 2);
 
   Style := Default(TTextStyle);
   Style.SingleLine := True;
@@ -503,7 +512,7 @@ begin
   Inc(Y, ValueHeight + Gap);
 
   Canvas.Font := Font;
-  if FDetail <> '' then
+  if FShowDetail and (FDetail <> '') then
   begin
     if HasGlyph and Themed and (Y < IconBox.Bottom) then
       DrawLine(FDetail, TitleHeight, ValueRight, Soft)
@@ -545,6 +554,14 @@ begin
 end;
 
 { ---------------------------------------------------------------- Propriedades }
+
+procedure THyeInfoCard.SetShowDetail(const AValue: Boolean);
+begin
+  if FShowDetail = AValue then
+    Exit;
+  FShowDetail := AValue;
+  Invalidate;
+end;
 
 procedure THyeInfoCard.SetIconCode(const AValue: Word);
 begin

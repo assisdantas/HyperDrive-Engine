@@ -66,6 +66,7 @@ type
     procedure CardValueColorFollows;
     procedure CardScaled;
     procedure CardTiny;
+    procedure CardWithoutDetail;
     procedure NoticeFollows;
     procedure NoticeIconSmooth;
   end;
@@ -719,6 +720,68 @@ begin
   Shot(Card).Free;
   Card.SetBounds(0, 0, 60, 20);
   Shot(Card).Free;
+end;
+
+// Título e valor no meio da altura: as folgas de cima e de baixo ficam parecidas.
+procedure TTestTheme.CardWithoutDetail;
+var
+  Card: THyeInfoCard;
+
+  // Primeira e última linha com texto, entre as bordas e à direita da faixa.
+  procedure TextRows(out ATop, ABottom: Integer);
+  var
+    Bmp: TBitmap;
+    X, Y: Integer;
+  begin
+    ATop := -1;
+    ABottom := -1;
+    Bmp := Shot(Card);
+    try
+      for Y := 2 to Bmp.Height - 3 do
+        for X := 12 to 150 do
+          if Bmp.Canvas.Pixels[X, Y] <> Bmp.Canvas.Pixels[160, Y] then
+          begin
+            if ATop < 0 then
+              ATop := Y;
+            ABottom := Y;
+            Break;
+          end;
+    finally
+      Bmp.Free;
+    end;
+  end;
+
+  procedure Check(const AWhere: string);
+  var
+    FullTop, Top, Bottom, Tail: Integer;
+  begin
+    Card.ShowDetail := True;
+    TextRows(FullTop, Bottom);
+    Card.ShowDetail := False;
+    TextRows(Top, Bottom);
+    AssertTrue(AWhere + ': o título desce', Top > FullTop);
+    Tail := Card.Height - 1 - Bottom;
+    AssertTrue(Format('%s: centrado (%d em cima, %d embaixo)', [AWhere, Top, Tail]), Abs(Top - Tail) <= 5);
+    // O texto do detalhe não aparece.
+    Card.Detail := 'Detalhe';
+    TextRows(FullTop, Tail);
+    AssertEquals(AWhere + ': sem detalhe', Bottom, Tail);
+    Card.Detail := '';
+  end;
+
+begin
+  Card := NewCard;
+  AssertTrue('padrão', Card.ShowDetail);
+  Card.Height := 64;
+  Card.Font.Height := -12;
+  Card.Caption := 'Total';
+  Card.Value := '1.234';
+  ShowForm;
+  Check('sem tema');
+  FTheme := THyeTheme.Create(nil);
+  Check('com tema');
+  Card.IconCode := $E716;
+  Check('com ícone');
 end;
 
 procedure TTestTheme.NoticeFollows;
