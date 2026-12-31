@@ -50,4 +50,6 @@ Use o aviso para o que o usuário só precisa saber. `Show` não para o código,
 
 O da LCL abre em outra janela, na posição que a aplicação calcular, mostra um aviso por vez e não some sozinho.
 
+Numa aplicação com [`THyeTheme`](../Theme/README.md), os avisos usam as cores dele.
+
 A demonstração está em [`demos/avisos`](../demos/avisos).

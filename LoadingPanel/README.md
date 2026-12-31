@@ -61,4 +61,6 @@ end;
 - Chame os métodos e mude as propriedades só na thread principal. Dentro de uma `TThread`, use `Synchronize`.
 - Depois de uns 5 segundos sem resposta, o Windows costuma trocar a janela por uma cópia parada, com "Não está respondendo" no título. A primeira espera com anel desliga essa troca **na aplicação inteira**, até ela fechar. Com isso, uma janela travada de verdade também deixa de receber o aviso. Com `ShowRing = False`, nada muda.
 
+Numa aplicação com [`THyeTheme`](../Theme/README.md), o anel, a barra e o fundo seguem o tema.
+
 A demonstração está em [`demos/espera`](../demos/espera).

@@ -84,4 +84,6 @@ abrir os forms, com a unit `Translations`:
 TranslateUnitResourceStrings('HyePanelTitle', 'languages\hyepaneltitle.en.po');
 ```
 
+Numa aplicação com [`THyeTheme`](../Theme/README.md), a barra, os textos e os botões seguem o tema.
+
 Exemplo completo: [`demos/titulo`](../demos/titulo).

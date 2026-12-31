@@ -1,0 +1,250 @@
+object frmTema: TfrmTema
+  Left = 300
+  Height = 480
+  Top = 150
+  Width = 800
+  Caption = 'Tema da aplicação'
+  ClientHeight = 480
+  ClientWidth = 800
+  DesignTimePPI = 96
+  Position = poScreenCenter
+  LCLVersion = '4.8.0.0'
+  OnCreate = FormCreate
+  object pnlTitulo: THyePanelTitle
+    Left = 0
+    Height = 64
+    Top = 0
+    Width = 800
+    Align = alTop
+    TabOrder = 0
+    Title = 'Tema da aplicação'
+    SubTitle = 'Troque o tema com as telas abertas'
+  end
+  object secOpcoes: THyeSectionPanel
+    Left = 12
+    Height = 80
+    Top = 76
+    Width = 776
+    Align = alTop
+    BorderSpacing.Around = 12
+    Caption = 'Aparência'
+    TabOrder = 1
+    object lblTema: TLabel
+      Left = 16
+      Height = 15
+      Top = 48
+      Width = 30
+      Caption = 'Tema'
+    end
+    object cbbTema: TComboBox
+      Left = 56
+      Height = 23
+      Top = 44
+      Width = 140
+      ItemHeight = 15
+      OnChange = cbbTemaChange
+      Style = csDropDownList
+      TabOrder = 2
+    end
+    object chkAtivo: TCheckBox
+      Left = 212
+      Height = 19
+      Top = 46
+      Width = 80
+      Caption = 'Usar tema'
+      Checked = True
+      OnChange = chkAtivoChange
+      State = cbChecked
+      TabOrder = 3
+    end
+    object btnPeriodo: THyePeriodButton
+      Left = 330
+      Height = 25
+      Top = 43
+      Width = 100
+      Caption = 'Período'
+      TabOrder = 4
+    end
+    object btnTela: TButton
+      Left = 440
+      Height = 25
+      Top = 43
+      Width = 110
+      Caption = 'Outra tela'
+      OnClick = btnTelaClick
+      TabOrder = 5
+    end
+    object btnEspera: TButton
+      Left = 560
+      Height = 25
+      Top = 43
+      Width = 110
+      Caption = 'Espera'
+      OnClick = btnEsperaClick
+      TabOrder = 6
+    end
+  end
+  object tbrFerramentas: TToolBar
+    Left = 12
+    Height = 28
+    Top = 168
+    Width = 776
+    BorderSpacing.Left = 12
+    BorderSpacing.Right = 12
+    ButtonHeight = 26
+    ButtonWidth = 28
+    EdgeBorders = []
+    Images = ilFerramentas
+    TabOrder = 2
+    object btnAtualizar: TToolButton
+      ImageIndex = 0
+    end
+    object btnImprimir: TToolButton
+      ImageIndex = 1
+    end
+    object btnPessoas: TToolButton
+      ImageIndex = 2
+    end
+  end
+  object tabPaginas: THyeTabBar
+    Left = 12
+    Height = 36
+    Top = 196
+    Width = 776
+    Align = alTop
+    BorderSpacing.Left = 12
+    BorderSpacing.Right = 12
+    PageControl = pgcPaginas
+    TabOrder = 3
+  end
+  object pgcPaginas: TPageControl
+    Left = 12
+    Height = 236
+    Top = 232
+    Width = 776
+    ActivePage = tshResumo
+    Align = alClient
+    BorderSpacing.Left = 12
+    BorderSpacing.Right = 12
+    BorderSpacing.Bottom = 12
+    TabIndex = 0
+    TabOrder = 4
+    object tshResumo: TTabSheet
+      Caption = 'Resumo'
+      object pnlCartoes: TPanel
+        Left = 8
+        Height = 96
+        Top = 8
+        Width = 768
+        Align = alTop
+        BorderSpacing.Around = 8
+        BevelOuter = bvNone
+        ChildSizing.EnlargeHorizontal = crsHomogenousChildResize
+        ChildSizing.EnlargeVertical = crsHomogenousChildResize
+        ChildSizing.ShrinkHorizontal = crsHomogenousChildResize
+        ChildSizing.ShrinkVertical = crsHomogenousChildResize
+        ChildSizing.HorizontalSpacing = 10
+        ChildSizing.Layout = cclLeftToRightThenTopToBottom
+        ChildSizing.ControlsPerLine = 4
+        ClientHeight = 96
+        ClientWidth = 768
+        TabOrder = 1
+        object crdSaldo: THyeInfoCard
+          Left = 0
+          Height = 96
+          Top = 0
+          Width = 184
+          Caption = 'Saldo'
+          Value = 'R$ 48.210,55'
+          Detail = '3 contas'
+          IconCode = 59429
+          TabOrder = 0
+        end
+        object crdCreditos: THyeInfoCard
+          Left = 194
+          Height = 96
+          Top = 0
+          Width = 184
+          Caption = 'Créditos'
+          Value = 'R$ 91.300,00'
+          Detail = 'no mês'
+          IconCode = 59557
+          ThemeRole = crlCredit
+          TabOrder = 1
+        end
+        object crdDebitos: THyeInfoCard
+          Left = 388
+          Height = 96
+          Top = 0
+          Width = 184
+          Caption = 'Débitos'
+          Value = 'R$ 43.089,45'
+          Detail = 'no mês'
+          IconCode = 59209
+          ThemeRole = crlDebit
+          TabOrder = 2
+        end
+        object crdNegativos: THyeInfoCard
+          Left = 582
+          Height = 96
+          Top = 0
+          Width = 184
+          Caption = 'Negativos'
+          Value = '2'
+          Detail = 'contas'
+          ThemeRole = crlNegative
+          TabOrder = 3
+          OnClick = crdNegativosClick
+        end
+      end
+      object lblAjuda: TLabel
+        Left = 12
+        Height = 40
+        Top = 124
+        Width = 768
+        AutoSize = False
+        Caption = 'Abra outras telas e troque o tema: todas mudam juntas. O tema Areia é registrado por código. Sem o tema, cada componente volta à aparência padrão.'
+        WordWrap = True
+      end
+    end
+    object tshMovimento: TTabSheet
+      Caption = 'Movimento'
+      object secMovimento: THyeSectionPanel
+        Left = 8
+        Height = 190
+        Top = 8
+        Width = 750
+        Align = alClient
+        BorderSpacing.Around = 8
+        Caption = 'Últimos lançamentos'
+        TabOrder = 0
+        object grdMovimento: TStringGrid
+          Left = 8
+          Height = 140
+          Top = 34
+          Width = 734
+          Align = alClient
+          AutoFillColumns = True
+          ColCount = 3
+          FixedCols = 0
+          Options = [goFixedHorzLine, goHorzLine, goRowSelect]
+          RowCount = 6
+          TabOrder = 0
+        end
+      end
+    end
+  end
+  object ilFerramentas: TImageList
+    Scaled = True
+    Left = 660
+    Top = 168
+  end
+  object Tema: THyeTheme
+    Left = 700
+    Top = 197
+  end
+  object Avisos: THyeNotification
+    Left = 740
+    Top = 197
+  end
+end

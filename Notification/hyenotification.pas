@@ -17,7 +17,7 @@ unit HyeNotification;
 interface
 
 uses
-  Classes, SysUtils, Types, Math, LazUTF8, LCLType, LCLIntf, Controls, Graphics, ExtCtrls, Forms;
+  Classes, SysUtils, Types, Math, LazUTF8, LCLType, LCLIntf, Controls, Graphics, FPImage, IntfGraphics, ExtCtrls, Forms;
 
 type
   THyeNotificationKind = (nkInfo, nkSuccess, nkWarning, nkError);
@@ -77,6 +77,14 @@ const
   KIND_COLORS: array[THyeNotificationKind] of TColor = ($00C06A1E, $00428A2E, $000A8CD9, $002B2BC6);
 
 type
+  { O tema da aplicação, do pacote hyeapptheme, sem depender dele. A mesma declaração está na unit
+    HyeTheme: mudar um campo exige mudar lá. Colors: TColor na ordem de THyeThemeColor; nil = sem tema. }
+  THyeThemeMessage = record
+    Name: string[31];
+    Handled: Boolean;
+    Count: Integer;
+    Colors, OldColors: PColor;
+  end;
 
   { TNotice: um aviso na tela. }
 
@@ -91,6 +99,8 @@ type
     procedure Restart(ADuration: Integer);
     function TextRectFor(AWidth, AHeight: Integer): TRect;
     procedure FitTo(AForm: TCustomForm);
+    procedure ThemeChanged(var Message: THyeThemeMessage); message 'HyeThemeChanged';
+    procedure DrawBadge(X, Y, ASize: Integer; AColor, ABack: TColor);
   protected
     procedure Click; override;
     procedure MouseEnter; override;
@@ -105,6 +115,26 @@ type
 procedure Register;
 begin
   RegisterComponents('Hyperdrive Engine', [THyeNotification]);
+end;
+
+const
+  // Posições em THyeThemeColor.
+  THEME_BRAND = 0;
+  THEME_SURFACE = 2;
+  THEME_TEXT = 4;
+  THEME_SOFT_TEXT = 5;
+  THEME_NEGATIVE = 12;
+
+// O tema em uso; Colors = nil se não há.
+procedure QueryTheme(out AMessage: THyeThemeMessage);
+var
+  Hub: TComponent;
+begin
+  AMessage := Default(THyeThemeMessage);
+  AMessage.Name := 'HyeThemeColors';
+  Hub := Application.FindComponent('HyeThemeHub');
+  if Assigned(Hub) then
+    Hub.DispatchStr(AMessage);
 end;
 
 { TNotice }
@@ -130,6 +160,13 @@ end;
 
 procedure TNotice.EraseBackground(DC: HDC);
 begin
+end;
+
+// As cores são lidas ao pintar.
+procedure TNotice.ThemeChanged(var Message: THyeThemeMessage);
+begin
+  Message.Handled := True;
+  Invalidate;
 end;
 
 procedure TNotice.Restart(ADuration: Integer);
@@ -192,47 +229,122 @@ begin
   SetBounds(Left, Top, NewWidth, NewHeight);
 end;
 
-procedure TNotice.Paint;
+{ O GDI não suaviza as bordas de um círculo. O símbolo é desenhado maior, e cada ponto da tela sai da
+  média dos que ele cobre. }
+procedure TNotice.DrawBadge(X, Y, ASize: Integer; AColor, ABack: TColor);
 const
   SYMBOLS: array[THyeNotificationKind] of string = ('i', '', '!', '!');
+  ZOOM = 4;
+var
+  Large, Small: TBitmap;
+  Source, Target: TLazIntfImage;
+  Big, I, J, K, L: Integer;
+  Sum: array[0..2] of Cardinal;
+  Dot: TFPColor;
+begin
+  Big := ASize * ZOOM;
+  Source := nil;
+  Target := nil;
+  Small := nil;
+  Large := TBitmap.Create;
+  try
+    Large.PixelFormat := pf24bit;
+    Large.SetSize(Big, Big);
+    Large.Canvas.Brush.Color := ABack;
+    Large.Canvas.FillRect(0, 0, Big, Big);
+    Large.Canvas.Brush.Color := AColor;
+    Large.Canvas.Pen.Color := AColor;
+    Large.Canvas.Ellipse(0, 0, Big, Big);
+    if FKind = nkSuccess then
+    begin
+      Large.Canvas.Pen.Color := clWhite;
+      Large.Canvas.Pen.Width := Max(2, Scale96ToFont(2)) * ZOOM;
+      Large.Canvas.Polyline([Point(Big * 5 div 18, Big * 9 div 18), Point(Big * 8 div 18, Big * 12 div 18),
+        Point(Big * 13 div 18, Big * 6 div 18)]);
+    end
+    else
+    begin
+      Large.Canvas.Font := Font;
+      Large.Canvas.Font.Height := -Big * 12 div 18;
+      Large.Canvas.Font.Style := [fsBold];
+      Large.Canvas.Font.Quality := fqAntialiased;
+      Large.Canvas.Font.Color := clWhite;
+      Large.Canvas.Brush.Style := bsClear;
+      Large.Canvas.TextOut((Big - Large.Canvas.TextWidth(SYMBOLS[FKind])) div 2,
+        (Big - Large.Canvas.TextHeight(SYMBOLS[FKind])) div 2, SYMBOLS[FKind]);
+    end;
+
+    Small := TBitmap.Create;
+    Small.PixelFormat := pf24bit;
+    Small.SetSize(ASize, ASize);
+    Source := Large.CreateIntfImage;
+    Target := Small.CreateIntfImage;
+    for J := 0 to ASize - 1 do
+      for I := 0 to ASize - 1 do
+      begin
+        FillChar(Sum, SizeOf(Sum), 0);
+        for L := J * ZOOM to J * ZOOM + ZOOM - 1 do
+          for K := I * ZOOM to I * ZOOM + ZOOM - 1 do
+          begin
+            Dot := Source.Colors[K, L];
+            Inc(Sum[0], Dot.Red);
+            Inc(Sum[1], Dot.Green);
+            Inc(Sum[2], Dot.Blue);
+          end;
+        Target.Colors[I, J] := FPColor(Sum[0] div (ZOOM * ZOOM), Sum[1] div (ZOOM * ZOOM), Sum[2] div (ZOOM * ZOOM));
+      end;
+    Small.LoadFromIntfImage(Target);
+    Canvas.Draw(X, Y, Small);
+  finally
+    Target.Free;
+    Source.Free;
+    Small.Free;
+    Large.Free;
+  end;
+end;
+
+procedure TNotice.Paint;
 var
   R, Measure: TRect;
   X, Y, Size: Integer;
+  Theme: THyeThemeMessage;
+  Back, Accent, Ink, Soft: TColor;
 begin
+  Back := Color;
+  Accent := KIND_COLORS[FKind];
+  Ink := clWindowText;
+  Soft := clGrayText;
+  // Com tema: o informativo na cor da marca e o erro na de negativo. Verde e laranja não mudam.
+  QueryTheme(Theme);
+  if Assigned(Theme.Colors) then
+  begin
+    Back := Theme.Colors[THEME_SURFACE];
+    Ink := Theme.Colors[THEME_TEXT];
+    Soft := Theme.Colors[THEME_SOFT_TEXT];
+    if FKind = nkInfo then
+      Accent := Theme.Colors[THEME_BRAND]
+    else if FKind = nkError then
+      Accent := Theme.Colors[THEME_NEGATIVE];
+  end;
+
   Canvas.Brush.Style := bsSolid;
-  Canvas.Brush.Color := Color;
+  Canvas.Brush.Color := Back;
   Canvas.Pen.Style := psSolid;
   Canvas.Pen.Width := 1;
-  Canvas.Pen.Color := KIND_COLORS[FKind];
+  Canvas.Pen.Color := Accent;
   Canvas.Rectangle(ClientRect);
-  Canvas.Brush.Color := KIND_COLORS[FKind];
+  Canvas.Brush.Color := Accent;
   Canvas.FillRect(0, 0, Scale96ToFont(ACCENT_WIDTH), ClientHeight);
 
   // O símbolo, além da cor: nem todos distinguem verde de vermelho.
   Size := Scale96ToFont(ICON_SIZE);
   X := Scale96ToFont(ACCENT_WIDTH + MARGIN);
   Y := (ClientHeight - Size) div 2;
-  Canvas.Ellipse(X, Y, X + Size, Y + Size);
-  if FKind = nkSuccess then
-  begin
-    Canvas.Pen.Color := clWhite;
-    Canvas.Pen.Width := Max(2, Scale96ToFont(2));
-    Canvas.Polyline([Point(X + Size * 5 div 18, Y + Size * 9 div 18), Point(X + Size * 8 div 18, Y + Size * 12 div 18),
-      Point(X + Size * 13 div 18, Y + Size * 6 div 18)]);
-  end
-  else
-  begin
-    Canvas.Font := Font;
-    Canvas.Font.Style := [fsBold];
-    Canvas.Font.Color := clWhite;
-    Canvas.Brush.Style := bsClear;
-    Canvas.TextOut(X + (Size - Canvas.TextWidth(SYMBOLS[FKind])) div 2,
-      Y + (Size - Canvas.TextHeight(SYMBOLS[FKind])) div 2, SYMBOLS[FKind]);
-  end;
+  DrawBadge(X, Y, Size, Accent, Back);
 
   // Texto, no meio da altura.
   Canvas.Font := Font;
-  Canvas.Font.Color := clWindowText;
+  Canvas.Font.Color := Ink;
   Canvas.Brush.Style := bsClear;
   R := TextRectFor(ClientWidth, ClientHeight);
   Measure := Rect(0, 0, Max(R.Width, 1), 0);
@@ -248,9 +360,9 @@ begin
   Y := Scale96ToFont(MARGIN);
   Canvas.Pen.Width := 1;
   if FHot then
-    Canvas.Pen.Color := clWindowText
+    Canvas.Pen.Color := Ink
   else
-    Canvas.Pen.Color := clGrayText;
+    Canvas.Pen.Color := Soft;
   Canvas.Line(X, Y, X + Size, Y + Size);
   Canvas.Line(X + Size - 1, Y, X - 1, Y + Size);
 end;

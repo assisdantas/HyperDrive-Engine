@@ -10,7 +10,7 @@
 
 Os pacotes são independentes, menos o `hyeeditdaterange`, que precisa do `hyebuttonperiod`: instale o do botão antes. Para cada um:
 
-1. No Lazarus, use **Pacote > Abrir arquivo de pacote (.lpk)** e escolha `PeriodButton\hyebuttonperiod.lpk`, `TitlePanel\hyetitlepanel.lpk`, `LoadingPanel\hyepanelloading.lpk`, `NumberEdit\hyeeditnumber.lpk`, `DateRange\hyeeditdaterange.lpk`, `SearchEdit\hyeeditsearch.lpk`, `InfoCard\hyecardinfo.lpk` ou `Notification\hyenotify.lpk`.
+1. No Lazarus, use **Pacote > Abrir arquivo de pacote (.lpk)** e escolha `PeriodButton\hyebuttonperiod.lpk`, `TitlePanel\hyetitlepanel.lpk`, `LoadingPanel\hyepanelloading.lpk`, `NumberEdit\hyeeditnumber.lpk`, `DateRange\hyeeditdaterange.lpk`, `SearchEdit\hyeeditsearch.lpk`, `InfoCard\hyecardinfo.lpk`, `Notification\hyenotify.lpk`, `SectionPanel\hyepanelsection.lpk`, `TabBar\hyebartabs.lpk` ou `Theme\hyeapptheme.lpk`.
 2. Na janela do pacote, clique em **Compilar** e depois em **Usar > Instalar**.
 3. Confirme a recompilação da IDE. Ela reabre com o componente na aba `Hyperdrive Engine` da paleta.
 
@@ -21,7 +21,7 @@ Não mova a pasta depois de instalar: o Lazarus guarda o caminho do `.lpk`.
 Com o Lazarus fechado, na pasta do repositório:
 
 ```powershell
-C:\lazarus\lazbuild.exe --add-package PeriodButton\hyebuttonperiod.lpk TitlePanel\hyetitlepanel.lpk LoadingPanel\hyepanelloading.lpk NumberEdit\hyeeditnumber.lpk DateRange\hyeeditdaterange.lpk SearchEdit\hyeeditsearch.lpk InfoCard\hyecardinfo.lpk Notification\hyenotify.lpk --build-ide=
+C:\lazarus\lazbuild.exe --add-package PeriodButton\hyebuttonperiod.lpk TitlePanel\hyetitlepanel.lpk LoadingPanel\hyepanelloading.lpk NumberEdit\hyeeditnumber.lpk DateRange\hyeeditdaterange.lpk SearchEdit\hyeeditsearch.lpk InfoCard\hyecardinfo.lpk Notification\hyenotify.lpk SectionPanel\hyepanelsection.lpk TabBar\hyebartabs.lpk Theme\hyeapptheme.lpk --build-ide=
 ```
 
 Troque `C:\lazarus` pela pasta da sua instalação.
@@ -29,7 +29,7 @@ Troque `C:\lazarus` pela pasta da sua instalação.
 Para só compilar projetos que usam os pacotes, sem instalá-los na IDE, basta registrá-los:
 
 ```powershell
-C:\lazarus\lazbuild.exe --add-package-link PeriodButton\hyebuttonperiod.lpk TitlePanel\hyetitlepanel.lpk LoadingPanel\hyepanelloading.lpk NumberEdit\hyeeditnumber.lpk DateRange\hyeeditdaterange.lpk SearchEdit\hyeeditsearch.lpk InfoCard\hyecardinfo.lpk Notification\hyenotify.lpk
+C:\lazarus\lazbuild.exe --add-package-link PeriodButton\hyebuttonperiod.lpk TitlePanel\hyetitlepanel.lpk LoadingPanel\hyepanelloading.lpk NumberEdit\hyeeditnumber.lpk DateRange\hyeeditdaterange.lpk SearchEdit\hyeeditsearch.lpk InfoCard\hyecardinfo.lpk Notification\hyenotify.lpk SectionPanel\hyepanelsection.lpk TabBar\hyebartabs.lpk Theme\hyeapptheme.lpk
 ```
 
 ## Usar em um projeto
@@ -46,6 +46,9 @@ Soltar o componente no form já acrescenta o pacote ao projeto. Quem cria o comp
 | `THyeSearchEdit` | `hyeeditsearch` | `HyeSearchEdit` |
 | `THyeInfoCard` | `hyecardinfo` | `HyeInfoCard` |
 | `THyeNotification` | `hyenotify` | `HyeNotification` |
+| `THyeSectionPanel` | `hyepanelsection` | `HyeSectionPanel` |
+| `THyeTabBar` | `hyebartabs` | `HyeTabBar` |
+| `THyeTheme` | `hyeapptheme` | `HyeTheme` |
 
 A unit `hyeutils`, da pasta `HyEUnidades`, não tem pacote: copie-a para o projeto ou aponte o caminho dela em **Opções do projeto > Caminhos > Outros arquivos de units**.
 

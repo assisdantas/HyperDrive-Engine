@@ -34,10 +34,21 @@ type
 
   THyeTitleButton = (tbNone, tbClose, tbMaximize, tbMinimize);
 
+  { O tema da aplicação, do pacote hyeapptheme, sem depender dele. A mesma declaração está na unit
+    HyeTheme: mudar um campo exige mudar lá. Colors: TColor na ordem de THyeThemeColor; nil = sem tema. }
+  THyeThemeMessage = record
+    Name: string[31];
+    Handled: Boolean;
+    Count: Integer;
+    Colors, OldColors: PColor;
+  end;
+
   { THyePanelTitle }
 
   THyePanelTitle = class(TPanel)
   private
+    FThemed: Boolean;       // há um tema na aplicação
+    FThemeColors: array[0..3] of TColor;   // o que o tema pôs no fundo e nas três letras; clNone: nada
     FTitle: string;
     FSubTitle: string;
     FVersion: string;
@@ -142,7 +153,10 @@ type
     procedure DragForm;
     procedure CMColorChanged(var Message: TLMessage); message CM_COLORCHANGED;
     procedure CMHintShow(var Message: TCMHintShow); message CM_HINTSHOW;
+    procedure ThemeChanged(var Message: THyeThemeMessage); message 'HyeThemeChanged';
+    procedure FollowCurrentTheme;
   protected
+    procedure Loaded; override;
     procedure CreateWnd; override;
     procedure DestroyWnd; override;
     procedure Paint; override;
@@ -818,7 +832,46 @@ end;
 
 { THyePanelTitle }
 
+const
+  // Posições em THyeThemeColor.
+  THEME_BRAND = 0;
+  THEME_TEXT = 4;
+  DEFAULT_COLOR = TColor($001509B9);
+
+// O tema em uso; Colors = nil se não há.
+procedure QueryTheme(out AMessage: THyeThemeMessage);
+var
+  Hub: TComponent;
+begin
+  AMessage := Default(THyeThemeMessage);
+  AMessage.Name := 'HyeThemeColors';
+  Hub := Application.FindComponent('HyeThemeHub');
+  if Assigned(Hub) then
+    Hub.DispatchStr(AMessage);
+end;
+
+{ A cor para uma propriedade que segue o tema. A que não está no padrão, nem foi posta pelo tema
+  (ALast), é do programador e fica. }
+function FollowTheme(const AMessage: THyeThemeMessage; ACurrent, ADefault: TColor; AIndex: Integer; var ALast: TColor): TColor;
+begin
+  Result := ACurrent;
+  if (ACurrent <> ADefault) and ((ALast = clNone) or (ACurrent <> ALast)) then
+    ALast := clNone
+  else if Assigned(AMessage.Colors) and (AIndex < AMessage.Count) then
+  begin
+    ALast := AMessage.Colors[AIndex];
+    Result := ALast;
+  end
+  else
+  begin
+    ALast := clNone;
+    Result := ADefault;
+  end;
+end;
+
 constructor THyePanelTitle.Create(AOwner: TComponent);
+var
+  I: Integer;
 begin
   inherited Create(AOwner);
   // O Caption não é usado: sem isto, o nome do componente aparecia no meio da barra.
@@ -827,7 +880,7 @@ begin
   Align := alTop;
   Height := 64;
   BevelOuter := bvNone;
-  Color := $001509B9;
+  Color := DEFAULT_COLOR;
 
   FLineColor := $000A9BFA;
   FCloseImageIndex := -1;
@@ -846,6 +899,59 @@ begin
   FTitleFont := NewFont(16, []);
   FSubTitleFont := NewFont(10, []);
   FVersionFont := NewFont(10, [fsItalic]);
+  for I := 0 to High(FThemeColors) do
+    FThemeColors[I] := clNone;
+  FollowCurrentTheme;
+end;
+
+procedure THyePanelTitle.FollowCurrentTheme;
+var
+  Theme: THyeThemeMessage;
+begin
+  QueryTheme(Theme);
+  if Assigned(Theme.Colors) then
+    ThemeChanged(Theme);
+end;
+
+// O .lfm pode trazer as cores padrão gravadas: elas também seguem o tema.
+procedure THyePanelTitle.Loaded;
+begin
+  inherited Loaded;
+  FollowCurrentTheme;
+end;
+
+{ Fundo na cor da marca, textos em branco e botões desenhados. Em marca clara, os textos ficam na cor
+  de texto do tema, para dar leitura. }
+procedure THyePanelTitle.ThemeChanged(var Message: THyeThemeMessage);
+var
+  Ink: Integer;
+  Brand: TColor;
+  TextColors: array[0..THEME_TEXT] of TColor;
+  TextTheme: THyeThemeMessage;
+
+  procedure FollowFont(AFont: TFont; AIndex: Integer);
+  begin
+    AFont.Color := FollowTheme(TextTheme, AFont.Color, clWhite, THEME_TEXT, FThemeColors[AIndex]);
+  end;
+
+begin
+  Message.Handled := True;
+  FThemed := Assigned(Message.Colors);
+  TextTheme := Message;
+  if FThemed then
+  begin
+    Brand := ColorToRGB(Message.Colors[THEME_BRAND]);
+    Ink := (299 * Red(Brand) + 587 * Green(Brand) + 114 * Blue(Brand)) div 1000;
+    TextColors[THEME_TEXT] := clWhite;
+    if Ink > 160 then
+      TextColors[THEME_TEXT] := Message.Colors[THEME_TEXT];
+    TextTheme.Colors := @TextColors[0];
+  end;
+  Color := FollowTheme(Message, Color, DEFAULT_COLOR, THEME_BRAND, FThemeColors[0]);
+  FollowFont(FTitleFont, 1);
+  FollowFont(FSubTitleFont, 2);
+  FollowFont(FVersionFont, 3);
+  Invalidate;
 end;
 
 destructor THyePanelTitle.Destroy;
@@ -1096,7 +1202,7 @@ end;
 
 function THyePanelTitle.DrawsGlyphs: Boolean;
 begin
-  Result := FUseGlyphs or not Assigned(FControlImages);
+  Result := FUseGlyphs or FThemed or not Assigned(FControlImages);
 end;
 
 { No form com borda, os botões são os que a barra original teria: BorderIcons, e só o fechar em

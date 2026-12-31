@@ -50,6 +50,15 @@
         <PackageName Value="hyenotify"/>
       </Item>
       <Item>
+        <PackageName Value="hyeapptheme"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyepanelsection"/>
+      </Item>
+      <Item>
+        <PackageName Value="hyebartabs"/>
+      </Item>
+      <Item>
         <PackageName Value="LCL"/>
       </Item>
       <Item>
@@ -103,6 +112,14 @@
       </Unit>
       <Unit>
         <Filename Value="testcompleta.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testtheme.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testthemelooks.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
     </Units>

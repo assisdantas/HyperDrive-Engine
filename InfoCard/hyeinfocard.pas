@@ -25,6 +25,26 @@ uses
 
 type
 
+  { O papel do cartão no tema. O nome é o de THyeThemeColor, da unit HyeTheme. }
+  THyeCardRole = (crlAuto, crlBrand, crlHighlight, crlSoftText, crlCredit, crlDebit, crlNegative);
+
+  { O tema da aplicação, do pacote hyeapptheme, sem depender dele. A mesma declaração está na unit
+    HyeTheme: mudar um campo exige mudar lá. Colors: TColor na ordem de THyeThemeColor; nil = sem tema. }
+  THyeThemeMessage = record
+    Name: string[31];
+    Handled: Boolean;
+    Count: Integer;
+    Colors, OldColors: PColor;
+  end;
+
+  THyeThemeCardMessage = record
+    Name: string[31];
+    Canvas: TCanvas;
+    Bounds: TRect;
+    Radius: Integer;
+    Fill, Border: TColor;
+  end;
+
   { THyeInfoCard }
 
   THyeInfoCard = class(TCustomControl)
@@ -37,6 +57,12 @@ type
     FImageIndex: TImageIndex;
     FImagesLink: TChangeLink;
     FHot: Boolean;
+    FIconCode: Word;
+    FThemeRole: THyeCardRole;
+    procedure SetIconCode(const AValue: Word);
+    procedure SetThemeRole(const AValue: THyeCardRole);
+    procedure ThemeChanged(var Message: THyeThemeMessage); message 'HyeThemeChanged';
+    procedure DrawGlyph(const ARect: TRect; AHeight: Integer; AColor: TColor);
     procedure SetValue(const AValue: string);
     procedure SetDetail(const AValue: TTranslateString);
     procedure SetAccentColor(const AValue: TColor);
@@ -83,6 +109,12 @@ type
     // O ícone, no canto direito.
     property Images: TCustomImageList read FImages write SetImages;
     property ImageIndex: TImageIndex read FImageIndex write SetImageIndex default -1;
+    { O ícone pelo código na fonte Segoe MDL2 Assets, do Windows 10 em diante ($E716 = pessoas). Sai na
+      cor do cartão. 0: usa Images. }
+    property IconCode: Word read FIconCode write SetIconCode default 0;
+    { De qual cor do tema é o cartão; acompanha a troca. Só vale com um THyeTheme na aplicação.
+      crlAuto: a da marca, ou AccentColor, se ela não estiver no padrão. }
+    property ThemeRole: THyeCardRole read FThemeRole write SetThemeRole default crlAuto;
 
     property Align;
     property Anchors;
@@ -113,6 +145,21 @@ const
   MARGIN = 12;
   ACCENT_WIDTH = 4;
   LINE_GAP = 4;
+
+  // No tema.
+  CARD_RADIUS = 6;
+  BAR_INSET = 10;
+  ICON_BOX = 38;
+  ICON_MARGIN = 14;
+  ICON_RADIUS = 8;
+  GLYPH_SIZE = 18;
+  ICON_FONT = 'Segoe MDL2 Assets';
+  // Posições em THyeThemeColor.
+  THEME_SURFACE = 2;
+  THEME_BORDER = 3;
+  THEME_TEXT = 4;
+  THEME_SOFT_TEXT = 5;
+  THEME_HIGHLIGHT = 13;
 
   VALUE_SCALE = 2;      // o valor tem o dobro da letra do título
   NO_VALUE = '—';
@@ -262,14 +309,36 @@ begin
   end;
 end;
 
-procedure THyeInfoCard.Paint;
+// Glifo no meio de ARect. Sem ClearType, que põe franjas coloridas em ícone.
+procedure THyeInfoCard.DrawGlyph(const ARect: TRect; AHeight: Integer; AColor: TColor);
 var
-  Content: TRect;
+  Glyph: string;
+  Size: TSize;
+begin
+  Glyph := UTF8Encode(UnicodeString(WideChar(FIconCode)));
+  Canvas.Font.Name := ICON_FONT;
+  Canvas.Font.Height := -AHeight;
+  Canvas.Font.Style := [];
+  Canvas.Font.Quality := fqAntialiased;
+  Canvas.Font.Color := AColor;
+  Canvas.Brush.Style := bsClear;
+  Size := Canvas.TextExtent(Glyph);
+  Canvas.TextOut((ARect.Left + ARect.Right - Size.cx) div 2, (ARect.Top + ARect.Bottom - Size.cy) div 2, Glyph);
+  Canvas.Font := Font;
+end;
+
+procedure THyeInfoCard.Paint;
+const
+  ROLE_INDEX: array[THyeCardRole] of Integer = (0, 0, 13, 5, 10, 11, 12);   // posições em THyeThemeColor
+var
+  Content, IconBox: TRect;
   Style: TTextStyle;
-  Ink, Soft, Line: TColor;
-  TitleHeight, ValueHeight, Gap, Y: Integer;
+  Back, Ink, Soft, Line, Accent, Hot: TColor;
+  TitleHeight, ValueHeight, Gap, Y, TitleRight, ValueRight, Size: Integer;
   Icon: TScaledImageListResolution;
-  HasIcon: Boolean;
+  HasGlyph, HasIcon, Themed: Boolean;
+  Theme: THyeThemeMessage;
+  Hub: TComponent;
 
   procedure DrawLine(const AText: string; AHeight, ARight: Integer; AColor: TColor);
   begin
@@ -277,47 +346,115 @@ var
     Canvas.TextRect(Rect(Content.Left, Y, ARight, Y + AHeight), Content.Left, Y, AText, Style);
   end;
 
-begin
-  Ink := Font.Color;
-  if Ink = clDefault then
-    Ink := clWindowText;
-  Soft := MixColor(Color, Ink, 65);
-  if not IsEnabled then
+  procedure DrawCard(const ARect: TRect; ARadius: Integer; AFill, ABorder: TColor);
+  var
+    Msg: THyeThemeCardMessage;
   begin
-    Ink := MixColor(Color, Ink, 45);
-    Soft := Ink;
+    Msg.Name := 'HyeThemeCard';
+    Msg.Canvas := Canvas;
+    Msg.Bounds := ARect;
+    Msg.Radius := ARadius;
+    Msg.Fill := AFill;
+    Msg.Border := ABorder;
+    Hub.DispatchStr(Msg);
   end;
 
-  // Fundo, contorno e faixa.
-  Line := MixColor(Color, clWindowText, 20);
+begin
+  Theme := Default(THyeThemeMessage);
+  Theme.Name := 'HyeThemeColors';
+  Hub := Application.FindComponent('HyeThemeHub');
+  if Assigned(Hub) then
+    Hub.DispatchStr(Theme);
+  Themed := Assigned(Theme.Colors);
+
+  Back := Color;
+  Ink := Font.Color;
+  Accent := FAccentColor;
+  Hot := clHighlight;
+  if Themed then
+  begin
+    if Back = clWindow then
+      Back := Theme.Colors[THEME_SURFACE];
+    if Ink = clDefault then
+      Ink := Theme.Colors[THEME_TEXT];
+    if (FThemeRole <> crlAuto) or (Accent = clHighlight) then
+      Accent := Theme.Colors[ROLE_INDEX[FThemeRole]];
+    Hot := Theme.Colors[THEME_HIGHLIGHT];
+    Soft := Theme.Colors[THEME_SOFT_TEXT];
+    Line := Theme.Colors[THEME_BORDER];
+  end
+  else
+  begin
+    if Ink = clDefault then
+      Ink := clWindowText;
+    Soft := MixColor(Back, Ink, 65);
+    Line := MixColor(Back, clWindowText, 20);
+  end;
+  if not IsEnabled then
+  begin
+    Ink := MixColor(Back, Ink, 45);
+    Soft := Ink;
+    if Accent <> clNone then
+      Accent := MixColor(Back, Accent, 45);
+  end;
   if Clickable and (FHot or Focused) then
-    Line := clHighlight;
-  Canvas.Brush.Style := bsSolid;
-  Canvas.Brush.Color := Color;
-  Canvas.Pen.Style := psSolid;
-  Canvas.Pen.Width := 1;
-  Canvas.Pen.Color := Line;
-  Canvas.Rectangle(ClientRect);
+    Line := Hot;
+
+  HasGlyph := FIconCode <> 0;
+  HasIcon := not HasGlyph and Assigned(FImages) and (FImageIndex >= 0) and (FImageIndex < FImages.Count);
+  Gap := Scale96ToFont(LINE_GAP);
   Content := ClientRect;
   InflateRect(Content, -Scale96ToFont(MARGIN), -1);
   if FAccentColor <> clNone then
-  begin
-    Canvas.Brush.Color := FAccentColor;
-    if not IsEnabled then
-      Canvas.Brush.Color := MixColor(Color, FAccentColor, 45);
-    Canvas.FillRect(0, 0, Scale96ToFont(ACCENT_WIDTH), ClientHeight);
     Inc(Content.Left, Scale96ToFont(ACCENT_WIDTH));
+
+  // Fundo, contorno e faixa.
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Pen.Style := psSolid;
+  Canvas.Pen.Width := 1;
+  Canvas.Pen.Color := Line;
+  IconBox := Rect(0, 0, 0, 0);
+  if Themed then
+  begin
+    // Fora dos cantos, o que está atrás.
+    Canvas.Brush.Color := clBtnFace;
+    if Assigned(Parent) then
+      Canvas.Brush.Color := Parent.GetRGBColorResolvingParent;
+    Canvas.FillRect(ClientRect);
+    DrawCard(ClientRect, Scale96ToFont(CARD_RADIUS), Back, Line);
+    if Focused and Clickable then   // com o foco, contorno duplo
+      DrawCard(Rect(1, 1, ClientWidth - 1, ClientHeight - 1), Scale96ToFont(CARD_RADIUS) - 1, Back, Line);
+    if HasGlyph then
+    begin
+      Size := Min(Scale96ToFont(ICON_BOX), Max(0, ClientHeight - 2 * Gap));
+      Y := Min(Scale96ToFont(ICON_MARGIN), (ClientHeight - Size) div 2);
+      IconBox := Bounds(ClientWidth - Scale96ToFont(ICON_MARGIN) - Size, Y, Size, Size);
+      if Accent = clNone then
+        Accent := Soft;
+      DrawCard(IconBox, Scale96ToFont(ICON_RADIUS), MixColor(clWhite, Accent, 12), clNone);
+    end
+    else if Accent <> clNone then
+    begin
+      Size := Min(Scale96ToFont(BAR_INSET), ClientHeight div 4);
+      DrawCard(Rect(0, Size, Scale96ToFont(ACCENT_WIDTH) + 1, ClientHeight - Size + 1), Scale96ToFont(ACCENT_WIDTH) div 2,
+        Accent, clNone);
+    end;
+  end
+  else
+  begin
+    Canvas.Brush.Color := Back;
+    Canvas.Rectangle(ClientRect);
+    if Accent <> clNone then
+    begin
+      Canvas.Brush.Color := Accent;
+      Canvas.FillRect(0, 0, Scale96ToFont(ACCENT_WIDTH), ClientHeight);
+    end;
   end;
 
   { As alturas não dependem do conteúdo, nem do detalhe vazio: assim, os títulos de cartões vizinhos
     ficam alinhados. }
-  Gap := Scale96ToFont(LINE_GAP);
   Canvas.Font := Font;
   TitleHeight := Canvas.TextHeight('Áj');
-  HasIcon := Assigned(FImages) and (FImageIndex >= 0) and (FImageIndex < FImages.Count);
-  if HasIcon then
-    Icon := FImages.ResolutionForPPI[0, Font.PixelsPerInch, GetCanvasScaleFactor];
-
   SelectValueFont(MaxInt);
   ValueHeight := Canvas.TextHeight('Áj');
   Y := Max(1, (ClientHeight - 2 * (TitleHeight + Gap) - ValueHeight) div 2);
@@ -329,32 +466,53 @@ begin
   Style.Layout := tlCenter;   // o valor que diminuiu fica no meio da linha
   Canvas.Brush.Style := bsClear;
 
-  // O ícone fica na altura do título, que termina antes dele.
+  // O ícone fica na altura do título, que termina antes dele. No quadrado do tema, o valor também.
   Canvas.Font := Font;
+  TitleRight := Content.Right;
+  ValueRight := Content.Right;
   if HasIcon then
   begin
+    Icon := FImages.ResolutionForPPI[0, Font.PixelsPerInch, GetCanvasScaleFactor];
     Icon.Draw(Canvas, Content.Right - Icon.Width, Y, FImageIndex, IsEnabled);
-    DrawLine(Caption, TitleHeight, Content.Right - Icon.Width - Gap, Soft);
+    TitleRight := Content.Right - Icon.Width - Gap;
   end
-  else
-    DrawLine(Caption, TitleHeight, Content.Right, Soft);
+  else if HasGlyph and Themed then
+  begin
+    DrawGlyph(IconBox, Min(Scale96ToFont(GLYPH_SIZE), IconBox.Width), Accent);
+    TitleRight := IconBox.Left - Gap;
+    ValueRight := TitleRight;
+  end
+  else if HasGlyph then
+  begin
+    Size := Scale96ToFont(GLYPH_SIZE);
+    if Accent = clNone then
+      Accent := Soft;
+    DrawGlyph(Bounds(Content.Right - Size, Y, Size, TitleHeight), Size, Accent);
+    TitleRight := Content.Right - Size - Gap;
+  end;
+  DrawLine(Caption, TitleHeight, TitleRight, Soft);
   Inc(Y, TitleHeight + Gap);
 
-  SelectValueFont(Content.Width);
+  SelectValueFont(ValueRight - Content.Left);
   if FValue = '' then
-    DrawLine(NO_VALUE, ValueHeight, Content.Right, Soft)
+    DrawLine(NO_VALUE, ValueHeight, ValueRight, Soft)
   else if (FValueColor = clDefault) or not IsEnabled then
-    DrawLine(FValue, ValueHeight, Content.Right, Ink)
+    DrawLine(FValue, ValueHeight, ValueRight, Ink)
   else
-    DrawLine(FValue, ValueHeight, Content.Right, FValueColor);
+    DrawLine(FValue, ValueHeight, ValueRight, FValueColor);
   Inc(Y, ValueHeight + Gap);
 
   Canvas.Font := Font;
   if FDetail <> '' then
-    DrawLine(FDetail, TitleHeight, Content.Right, Soft);
+  begin
+    if HasGlyph and Themed and (Y < IconBox.Bottom) then
+      DrawLine(FDetail, TitleHeight, ValueRight, Soft)
+    else
+      DrawLine(FDetail, TitleHeight, Content.Right, Soft);
+  end;
 
   // Com o foco, contorno duplo.
-  if Focused and Clickable then
+  if Focused and Clickable and not Themed then
   begin
     Content := ClientRect;
     InflateRect(Content, -1, -1);
@@ -362,7 +520,47 @@ begin
   end;
 end;
 
+{ As cores do tema são lidas ao pintar. ValueColor e AccentColor com uma cor do tema anterior passam
+  para a equivalente do novo. }
+procedure THyeInfoCard.ThemeChanged(var Message: THyeThemeMessage);
+
+  function NewColor(AColor: TColor): TColor;
+  var
+    I: Integer;
+  begin
+    for I := 0 to Message.Count - 1 do
+      if Message.OldColors[I] = AColor then
+        Exit(Message.Colors[I]);
+    Result := AColor;
+  end;
+
+begin
+  Message.Handled := True;
+  if Assigned(Message.Colors) and Assigned(Message.OldColors) then
+  begin
+    FValueColor := NewColor(FValueColor);
+    FAccentColor := NewColor(FAccentColor);
+  end;
+  Invalidate;
+end;
+
 { ---------------------------------------------------------------- Propriedades }
+
+procedure THyeInfoCard.SetIconCode(const AValue: Word);
+begin
+  if FIconCode = AValue then
+    Exit;
+  FIconCode := AValue;
+  Invalidate;
+end;
+
+procedure THyeInfoCard.SetThemeRole(const AValue: THyeCardRole);
+begin
+  if FThemeRole = AValue then
+    Exit;
+  FThemeRole := AValue;
+  Invalidate;
+end;
 
 procedure THyeInfoCard.SetValue(const AValue: string);
 begin

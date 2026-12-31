@@ -2,6 +2,22 @@
 
 As mudanças que podem exigir ajuste em aplicações existentes estão em **Atenção ao atualizar**.
 
+## Não lançada
+
+Sem um `THyeTheme` na aplicação, os componentes existentes continuam como estavam.
+
+### Novo
+
+- Componente `THyeTheme`: cores da aplicação num lugar só, com troca de tema nas telas abertas, temas prontos e temas da aplicação. Os outros componentes o seguem, sem depender do pacote. Demonstração em `demos/tema`.
+- `THyeTheme`: `StyleGrid` veste uma grade e `FillIcons` enche uma `TImageList` de ícones. Os dois acompanham a troca de tema.
+- Componente `THyeSectionPanel`: painel com título, no papel do `TGroupBox`.
+- Componente `THyeTabBar`: abas com o desenho da suíte para um `TPageControl`.
+- `THyeInfoCard`: `IconCode` desenha um ícone da fonte Segoe MDL2 Assets na cor do cartão, com ou sem tema. `ThemeRole` escolhe a cor do cartão pelo papel no tema.
+
+### Corrigido
+
+- `THyeNotification`: o símbolo do aviso sai com as bordas suaves, sem serrilhado.
+
 ## 2.1 (30/12/2026)
 
 Seis pacotes novos. Os componentes da 2.0 não mudaram: os forms existentes abrem sem alteração.

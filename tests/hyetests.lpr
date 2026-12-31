@@ -17,6 +17,8 @@ uses
   TestInfoCard,
   TestNotification,
   TestCompleta,
+  TestTheme,
+  TestThemeLooks,
   TestHyeUtils;
 
 type

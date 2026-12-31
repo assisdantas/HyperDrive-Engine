@@ -17,7 +17,7 @@ unit HyePeriodButton;
 interface
 
 uses
-  Classes, SysUtils, Types, DateUtils, Controls, Graphics, Buttons, Menus, ImgList, TypInfo,
+  Classes, SysUtils, Types, DateUtils, Controls, Forms, Graphics, Buttons, Menus, ImgList, TypInfo,
   EditBtn, DateTimePicker;
 
 type
@@ -80,10 +80,20 @@ type
   THyeDateRange = TDateRange;
   THyeClearOption = TClearOption;
 
+  { O tema da aplicação, do pacote hyeapptheme, sem depender dele. A mesma declaração está na unit
+    HyeTheme: mudar um campo exige mudar lá. Colors: TColor na ordem de THyeThemeColor; nil = sem tema. }
+  THyeThemeMessage = record
+    Name: string[31];
+    Handled: Boolean;
+    Count: Integer;
+    Colors, OldColors: PColor;
+  end;
+
   { THyePeriodButton }
 
   THyePeriodButton = class(TBitBtn)
   private
+    FThemeIcon: TColor;     // o que o tema pôs em IconColor; clNone: nada
     FPopupMenu: TPopupMenu;
     FStartDatePicker: TCustomControl;   // TDateTimePicker ou TDateEdit
     FEndDatePicker: TCustomControl;
@@ -122,6 +132,7 @@ type
     procedure RestoreUserImage;
     procedure UpdateIcon;
     procedure DrawCalendar(AColor: TColor);
+    procedure ThemeChanged(var Message: THyeThemeMessage); message 'HyeThemeChanged';
   protected
     // Usados pelo THyeDateRangeEdit.
     function IsMenuPeriodsStored: Boolean;
@@ -270,7 +281,40 @@ end;
 
 { THyePeriodButton }
 
+// O tema em uso; Colors = nil se não há.
+procedure QueryTheme(out AMessage: THyeThemeMessage);
+var
+  Hub: TComponent;
+begin
+  AMessage := Default(THyeThemeMessage);
+  AMessage.Name := 'HyeThemeColors';
+  Hub := Application.FindComponent('HyeThemeHub');
+  if Assigned(Hub) then
+    Hub.DispatchStr(AMessage);
+end;
+
+{ A cor para uma propriedade que segue o tema. A que não está no padrão, nem foi posta pelo tema
+  (ALast), é do programador e fica. }
+function FollowTheme(const AMessage: THyeThemeMessage; ACurrent, ADefault: TColor; AIndex: Integer; var ALast: TColor): TColor;
+begin
+  Result := ACurrent;
+  if (ACurrent <> ADefault) and ((ALast = clNone) or (ACurrent <> ALast)) then
+    ALast := clNone
+  else if Assigned(AMessage.Colors) and (AIndex < AMessage.Count) then
+  begin
+    ALast := AMessage.Colors[AIndex];
+    Result := ALast;
+  end
+  else
+  begin
+    ALast := clNone;
+    Result := ADefault;
+  end;
+end;
+
 constructor THyePeriodButton.Create(AOwner: TComponent);
+var
+  Theme: THyeThemeMessage;
 begin
   inherited Create(AOwner);
   // Sem isto o designer escrevia o nome do componente no botão.
@@ -286,6 +330,17 @@ begin
   FMenuPeriods := TStringList.Create;
   FMenuPeriods.Text := DefaultMenu;
   FMenuPeriods.OnChange := @MenuPeriodsChange;
+  FThemeIcon := clNone;
+  QueryTheme(Theme);
+  if Assigned(Theme.Colors) then
+    ThemeChanged(Theme);
+end;
+
+// Com tema, o calendário na cor da marca fica no lugar da imagem do botão, que volta sem ele.
+procedure THyePeriodButton.ThemeChanged(var Message: THyeThemeMessage);
+begin
+  Message.Handled := True;
+  IconColor := FollowTheme(Message, IconColor, clDefault, 0, FThemeIcon);
 end;
 
 destructor THyePeriodButton.Destroy;

@@ -108,4 +108,6 @@ Os textos do menu estão em `languages/hyeperiodbutton.pot`. Traduza uma cópia,
 TranslateUnitResourceStrings('HyePeriodButton', 'languages\hyeperiodbutton.en.po');
 ```
 
+Numa aplicação com [`THyeTheme`](../Theme/README.md), `IconColor` no padrão vira a cor da marca.
+
 Exemplo completo: [`demos/periodo`](../demos/periodo).

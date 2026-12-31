@@ -31,10 +31,22 @@ uses
 
 type
 
+  { O tema da aplicação, do pacote hyeapptheme, sem depender dele. A mesma declaração está na unit
+    HyeTheme: mudar um campo exige mudar lá. Colors: TColor na ordem de THyeThemeColor; nil = sem tema. }
+  THyeThemeMessage = record
+    Name: string[31];
+    Handled: Boolean;
+    Count: Integer;
+    Colors, OldColors: PColor;
+  end;
+
   { THyeLoadingPanel }
 
   THyeLoadingPanel = class(TCustomPanel)
   private
+    // O que o tema pôs em cada cor; clNone: nada.
+    FThemeRing, FThemeBack: TColor;
+    FThemeText: TColor;
     FWaitCount: Integer;
     FBlockForm: Boolean;
     FBlocked: HWND;         // a janela que está sem mouse e teclado; 0 se nenhuma
@@ -57,6 +69,7 @@ type
     procedure Changed;
     procedure CMColorChanged(var Message: TLMessage); message CM_COLORCHANGED;
     procedure CMTextChanged(var Message: TLMessage); message CM_TEXTCHANGED;
+    procedure ThemeChanged(var Message: THyeThemeMessage); message 'HyeThemeChanged';
   protected
     class function GetControlClassDefaultSize: TSize; override;
     procedure CreateWnd; override;
@@ -279,7 +292,46 @@ end;
 
 { ---------------------------------------------------------------- THyeLoadingPanel }
 
+const
+  // Posições em THyeThemeColor.
+  THEME_BRAND = 0;
+  THEME_SURFACE = 2;
+  THEME_TEXT = 4;
+
+// O tema em uso; Colors = nil se não há.
+procedure QueryTheme(out AMessage: THyeThemeMessage);
+var
+  Hub: TComponent;
+begin
+  AMessage := Default(THyeThemeMessage);
+  AMessage.Name := 'HyeThemeColors';
+  Hub := Application.FindComponent('HyeThemeHub');
+  if Assigned(Hub) then
+    Hub.DispatchStr(AMessage);
+end;
+
+{ A cor para uma propriedade que segue o tema. A que não está no padrão, nem foi posta pelo tema
+  (ALast), é do programador e fica. }
+function FollowTheme(const AMessage: THyeThemeMessage; ACurrent, ADefault: TColor; AIndex: Integer; var ALast: TColor): TColor;
+begin
+  Result := ACurrent;
+  if (ACurrent <> ADefault) and ((ALast = clNone) or (ACurrent <> ALast)) then
+    ALast := clNone
+  else if Assigned(AMessage.Colors) and (AIndex < AMessage.Count) then
+  begin
+    ALast := AMessage.Colors[AIndex];
+    Result := ALast;
+  end
+  else
+  begin
+    ALast := clNone;
+    Result := ADefault;
+  end;
+end;
+
 constructor THyeLoadingPanel.Create(AOwner: TComponent);
+var
+  Theme: THyeThemeMessage;
 begin
   inherited Create(AOwner);
   ControlStyle := ControlStyle - [csSetCaption, csAcceptsControls] + [csOpaque];
@@ -293,6 +345,23 @@ begin
     Visible := False;
   with GetControlClassDefaultSize do
     SetInitialBounds(0, 0, CX, CY);
+  FThemeRing := clNone;
+  FThemeBack := clNone;
+  FThemeText := clWindowText;
+  QueryTheme(Theme);
+  if Assigned(Theme.Colors) then
+    ThemeChanged(Theme);
+end;
+
+procedure THyeLoadingPanel.ThemeChanged(var Message: THyeThemeMessage);
+begin
+  Message.Handled := True;
+  FThemeText := clWindowText;
+  if Assigned(Message.Colors) then
+    FThemeText := Message.Colors[THEME_TEXT];
+  RingColor := FollowTheme(Message, RingColor, clHighlight, THEME_BRAND, FThemeRing);
+  Color := FollowTheme(Message, Color, clWindow, THEME_SURFACE, FThemeBack);
+  Invalidate;
 end;
 
 destructor THyeLoadingPanel.Destroy;
@@ -489,7 +558,7 @@ begin
 
   Canvas.Font := Font;
   if Canvas.Font.Color = clDefault then
-    Canvas.Font.Color := clWindowText;
+    Canvas.Font.Color := FThemeText;
   Canvas.Brush.Color := TColor(MixColor(Back, ColorToRGB(Canvas.Font.Color), 30));
   Canvas.FrameRect(R);
 

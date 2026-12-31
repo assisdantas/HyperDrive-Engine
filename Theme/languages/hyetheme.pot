@@ -1,0 +1,12 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: hyetheme.rsnomevazio
+msgid "Informe o nome do tema."
+msgstr ""
+
+#: hyetheme.rstemainvalido
+#, object-pascal-format
+msgid "Não existe o tema \"%s\"."
+msgstr ""
+

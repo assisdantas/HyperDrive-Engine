@@ -12,14 +12,17 @@ Componentes visuais para [Lazarus](https://www.lazarus-ide.org/) e Free Pascal, 
 | [`THyeSearchEdit`](SearchEdit/README.md) | Campo de pesquisa que espera o usuário parar de digitar para pesquisar | `SearchEdit/hyeeditsearch.lpk` |
 | [`THyeInfoCard`](InfoCard/README.md) | Cartão com título, valor em destaque e detalhe, para painéis | `InfoCard/hyecardinfo.lpk` |
 | [`THyeNotification`](Notification/README.md) | Avisos curtos no canto do form, que somem sozinhos | `Notification/hyenotify.lpk` |
+| [`THyeSectionPanel`](SectionPanel/README.md) | Painel com título, para separar as partes de uma tela | `SectionPanel/hyepanelsection.lpk` |
+| [`THyeTabBar`](TabBar/README.md) | Abas com o desenho da suíte para um `TPageControl` | `TabBar/hyebartabs.lpk` |
+| [`THyeTheme`](Theme/README.md) | Cores da aplicação num lugar só, com troca de tema nas telas abertas. Os outros componentes o seguem, se ele existir | `Theme/hyeapptheme.lpk` |
 
 Há também a unit [`hyeutils`](HyEUnidades/README.md), com funções para grades e campos.
 
-![Demonstração: consulta de pedidos com todos os componentes](docs/demo-completa.png)
+![Demonstração: consulta de pedidos](docs/demo-completa.png)
 
 ## Requisitos
 
-- Windows, 32 ou 64 bits. O `THyePanelTitle` e o `THyeLoadingPanel` usam a API do Windows e não compilam em outros sistemas.
+- Windows, 32 ou 64 bits. O `THyePanelTitle`, o `THyeLoadingPanel`, o `THyeTabBar` e o `THyeTheme` usam a API do Windows e não compilam em outros sistemas.
 - Lazarus com FPC 3.2.2. Testado no Lazarus 4.8, em 32 e 64 bits.
 
 ## Instalação
@@ -56,19 +59,20 @@ O `BorderStyle` do form define o tipo de janela: `bsSizeable` mantém a borda, a
 |---|---|
 | [`demos/periodo`](demos/periodo) | O botão com `TDateTimePicker` e `TDateEdit`, períodos futuros, limpeza e eventos |
 | [`demos/titulo`](demos/titulo) | A barra em cada tipo de janela, em form modal e em form embutido |
-| [`demos/completa`](demos/completa) | Uma consulta de pedidos com todos os componentes no mesmo form: filtros, cartões, espera e avisos. Usa a `hyeutils` |
+| [`demos/completa`](demos/completa) | Uma consulta de pedidos com os componentes de campo, painel e aviso no mesmo form: filtros, cartões, espera e avisos. Usa a `hyeutils` |
 | [`demos/espera`](demos/espera) | O painel de espera com a aplicação parada por 10 segundos e num lote com progresso |
 | [`demos/valores`](demos/valores) | Os campos de valor e de número no total de um item de pedido |
 | [`demos/intervalo`](demos/intervalo) | O intervalo de datas, com a conferência e a data vazia |
 | [`demos/pesquisa`](demos/pesquisa) | O campo de pesquisa filtrando uma lista e contando as pesquisas |
 | [`demos/cartoes`](demos/cartoes) | Uma linha de cartões que divide a largura do form |
 | [`demos/avisos`](demos/avisos) | Os quatro tipos de aviso, empilhados |
+| [`demos/tema`](demos/tema) | A troca de tema com telas abertas, um tema registrado por código, seções, abas, grade e ícones |
 
-Registre os oito pacotes no Lazarus antes de abri-las. Nenhuma precisa de banco de dados.
+Registre os onze pacotes no Lazarus antes de abri-las. Nenhuma precisa de banco de dados.
 
 ## Testes
 
-O projeto [`tests/hyetests.lpi`](tests/hyetests.lpi) testa o cálculo dos períodos, os campos de data, o comportamento da janela, o painel de espera, os campos de valor, o intervalo de datas, o campo de pesquisa, o cartão, os avisos, a unit `hyeutils` e a demonstração completa. Com os oito pacotes registrados no Lazarus, compile e rode a partir da pasta do repositório:
+O projeto [`tests/hyetests.lpi`](tests/hyetests.lpi) testa o cálculo dos períodos, os campos de data, o comportamento da janela, o painel de espera, os campos de valor, o intervalo de datas, o campo de pesquisa, o cartão, os avisos, o tema, a seção, as abas, a unit `hyeutils` e a demonstração completa. Com os onze pacotes registrados no Lazarus, compile e rode a partir da pasta do repositório:
 
 ```powershell
 lazbuild tests\hyetests.lpi
