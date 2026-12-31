@@ -2,9 +2,9 @@
 
 As mudanças que podem exigir ajuste em aplicações existentes estão em **Atenção ao atualizar**.
 
-## Não lançada
+## 2.2 (31/12/2026)
 
-Sem um `THyeTheme` na aplicação, os componentes existentes continuam como estavam.
+Três pacotes novos: tema, painel com título e abas. Sem um `THyeTheme` na aplicação, os componentes existentes continuam como estavam.
 
 ### Novo
 
